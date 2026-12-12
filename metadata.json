@@ -1,0 +1,6 @@
+{
+  "name": "Aextra AI",
+  "description": "Aextra AI — Multi-agent neural command center, SQLite studio, voice assistant, full-stack & creative studio, and offline utilities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

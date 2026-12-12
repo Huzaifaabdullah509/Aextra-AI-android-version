@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Aextra AI</string>
+    <string name="sv_accessibility_description">Optional Aextra AI hands-free UI inspection and authorized screen navigation when explicitly enabled by the user.</string>
+    <string name="sv_notification_listener_label">Aextra AI Notification Bridge</string>
+</resources>
