@@ -46,4 +46,31 @@ class ExampleRobolectricTest {
     val safe = AdbShellExecutor.validateCommand("getprop ro.product.model")
     assertEquals(AdbCommandDisposition.SAFE_LOCAL_SANDBOX, safe.disposition)
   }
+
+  @Test
+  fun `desktop companion export and overlay bridge work inside android runtime`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val scriptFile = com.example.system.DesktopOverlayBridge.exportCompanionScriptToAppStorage(
+      context,
+      com.example.system.DesktopOverlayConfig(alwaysOnTop = true, globalHotkey = "Ctrl+Alt+S")
+    )
+    assertTrue(scriptFile.exists())
+    val content = scriptFile.readText()
+    assertTrue(content.contains("Ctrl+Alt+S"))
+    assertTrue(content.contains("FloatingOrbWindow"))
+
+    // Overlay permission defaults to false in ungranted Robolectric sandbox and never crashes
+    assertEquals(false, com.example.system.SvFloatingOverlayController.canDrawOverlays(context))
+    assertEquals(false, com.example.system.SvFloatingOverlayController.startOverlay(context))
+
+    com.example.ui.SvLiveStateBus.publish(
+      com.example.ui.LiveFloatingSnapshot(
+        orbState = com.example.ui.OrbVisualState.MULTI_TASKING,
+        runningAgentsCount = 3,
+        pendingApprovalsCount = 1
+      )
+    )
+    assertEquals(com.example.ui.OrbVisualState.MULTI_TASKING, com.example.ui.SvLiveStateBus.snapshot.value.orbState)
+    assertEquals(3, com.example.ui.SvLiveStateBus.snapshot.value.runningAgentsCount)
+  }
 }

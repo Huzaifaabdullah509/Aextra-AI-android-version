@@ -323,6 +323,8 @@ fun CommandScreen(
                         muted = muted,
                         micAmplitude = voiceState.micRmsNormalized,
                         partialTranscript = voiceState.partialTranscript,
+                        activeAgentsCount = companionState.activeAgents.size,
+                        reducedMotion = preferences.reducedMotion,
                         onToggleStyle = onToggleHudStyle
                     )
 
@@ -481,6 +483,8 @@ fun CommandScreen(
                         muted = muted,
                         micAmplitude = voiceState.micRmsNormalized,
                         partialTranscript = voiceState.partialTranscript,
+                        activeAgentsCount = companionState.activeAgents.size,
+                        reducedMotion = preferences.reducedMotion,
                         onToggleStyle = onToggleHudStyle
                     )
 

@@ -54,7 +54,14 @@ data class SvPreferences(
     val consentVoiceRetention: Boolean = false,
     val allowedMemoryCategories: Set<String> = setOf("GOAL", "PREFERENCE", "PROJECT", "ROUTINE", "DECISION", "NOTE"),
     val manualModeOverrideId: String = "auto",
-    val manualPersonalityOverrideId: String = "auto"
+    val manualPersonalityOverrideId: String = "auto",
+    val floatingOrbEnabled: Boolean = true,
+    val floatingOrbSizeDp: Int = 62,
+    val floatingOrbOpacity: Float = 0.94f,
+    val reducedMotion: Boolean = false,
+    val alwaysOnTopOverlay: Boolean = false,
+    val clickThroughIdleOrb: Boolean = false,
+    val desktopHotkey: String = "Ctrl+Shift+Space"
 )
 
 class SvRepository(
@@ -97,6 +104,13 @@ class SvRepository(
         val ALLOWED_MEMORY_CATS = stringPreferencesKey("allowed_memory_categories")
         val MANUAL_MODE_OVERRIDE = stringPreferencesKey("manual_mode_override_id")
         val MANUAL_PERSONALITY_OVERRIDE = stringPreferencesKey("manual_personality_override_id")
+        val FLOATING_ORB_ENABLED = booleanPreferencesKey("floating_orb_enabled")
+        val FLOATING_ORB_SIZE_DP = stringPreferencesKey("floating_orb_size_dp")
+        val FLOATING_ORB_OPACITY = stringPreferencesKey("floating_orb_opacity")
+        val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
+        val ALWAYS_ON_TOP_OVERLAY = booleanPreferencesKey("always_on_top_overlay")
+        val CLICK_THROUGH_IDLE_ORB = booleanPreferencesKey("click_through_idle_orb")
+        val DESKTOP_HOTKEY = stringPreferencesKey("desktop_hotkey")
         val SEEDED_V1 = booleanPreferencesKey("seeded_v1")
         val SEEDED_OPS_V4 = booleanPreferencesKey("seeded_ops_v4")
         val SEEDED_COMPANION_V5 = booleanPreferencesKey("seeded_companion_v5")
@@ -144,7 +158,14 @@ class SvRepository(
             consentVoiceRetention = prefs[Keys.CONSENT_VOICE_RETENTION] ?: false,
             allowedMemoryCategories = cats,
             manualModeOverrideId = prefs[Keys.MANUAL_MODE_OVERRIDE] ?: "auto",
-            manualPersonalityOverrideId = prefs[Keys.MANUAL_PERSONALITY_OVERRIDE] ?: "auto"
+            manualPersonalityOverrideId = prefs[Keys.MANUAL_PERSONALITY_OVERRIDE] ?: "auto",
+            floatingOrbEnabled = prefs[Keys.FLOATING_ORB_ENABLED] ?: true,
+            floatingOrbSizeDp = (prefs[Keys.FLOATING_ORB_SIZE_DP]?.toIntOrNull() ?: 62).coerceIn(44, 108),
+            floatingOrbOpacity = (prefs[Keys.FLOATING_ORB_OPACITY]?.toFloatOrNull() ?: 0.94f).coerceIn(0.35f, 1.0f),
+            reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
+            alwaysOnTopOverlay = prefs[Keys.ALWAYS_ON_TOP_OVERLAY] ?: false,
+            clickThroughIdleOrb = prefs[Keys.CLICK_THROUGH_IDLE_ORB] ?: false,
+            desktopHotkey = prefs[Keys.DESKTOP_HOTKEY] ?: "Ctrl+Shift+Space"
         )
     }
 
@@ -333,6 +354,26 @@ class SvRepository(
 
     suspend fun setJarvisVoicePitch(pitch: Float) {
         context.dataStore.edit { it[Keys.JARVIS_PITCH] = pitch.toString() }
+    }
+
+    suspend fun setFloatingInterfaceSettings(
+        orbEnabled: Boolean? = null,
+        orbSizeDp: Int? = null,
+        orbOpacity: Float? = null,
+        reducedMotion: Boolean? = null,
+        alwaysOnTopOverlay: Boolean? = null,
+        clickThroughIdleOrb: Boolean? = null,
+        desktopHotkey: String? = null
+    ) {
+        context.dataStore.edit { prefs ->
+            if (orbEnabled != null) prefs[Keys.FLOATING_ORB_ENABLED] = orbEnabled
+            if (orbSizeDp != null) prefs[Keys.FLOATING_ORB_SIZE_DP] = orbSizeDp.coerceIn(44, 108).toString()
+            if (orbOpacity != null) prefs[Keys.FLOATING_ORB_OPACITY] = orbOpacity.coerceIn(0.35f, 1.0f).toString()
+            if (reducedMotion != null) prefs[Keys.REDUCED_MOTION] = reducedMotion
+            if (alwaysOnTopOverlay != null) prefs[Keys.ALWAYS_ON_TOP_OVERLAY] = alwaysOnTopOverlay
+            if (clickThroughIdleOrb != null) prefs[Keys.CLICK_THROUGH_IDLE_ORB] = clickThroughIdleOrb
+            if (desktopHotkey != null) prefs[Keys.DESKTOP_HOTKEY] = desktopHotkey.trim().ifBlank { "Ctrl+Shift+Space" }
+        }
     }
 
     suspend fun saveMessage(msg: ChatMessageEntity) = dao.insertMessage(msg)

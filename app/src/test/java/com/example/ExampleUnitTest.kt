@@ -529,4 +529,140 @@ class ExampleUnitTest {
         assertEquals("", com.example.companion.LocalVaultCipher.decrypt(""))
         assertEquals("plain-legacy-text", com.example.companion.LocalVaultCipher.decrypt("plain-legacy-text"))
     }
+
+    @Test
+    fun orbStateResolver_coversAllEightStatesAccurately() {
+        val (idleState, _) = com.example.ui.OrbStateResolver.resolve(
+            listenState = com.example.voice.MicListenState.IDLE,
+            isSpeaking = false,
+            aiState = com.example.ui.AiStreamUiState.Idle,
+            dagNodes = emptyList(),
+            engineeringBusy = false,
+            pendingApprovalsCount = 0,
+            hasVoiceError = false
+        )
+        assertEquals(com.example.ui.OrbVisualState.IDLE, idleState)
+
+        val (listeningState, _) = com.example.ui.OrbStateResolver.resolve(
+            listenState = com.example.voice.MicListenState.LISTENING,
+            isSpeaking = false,
+            aiState = com.example.ui.AiStreamUiState.Idle,
+            dagNodes = emptyList(),
+            engineeringBusy = false,
+            pendingApprovalsCount = 0,
+            hasVoiceError = false
+        )
+        assertEquals(com.example.ui.OrbVisualState.LISTENING, listeningState)
+
+        val (thinkingState, _) = com.example.ui.OrbStateResolver.resolve(
+            listenState = com.example.voice.MicListenState.IDLE,
+            isSpeaking = false,
+            aiState = com.example.ui.AiStreamUiState.Loading,
+            dagNodes = emptyList(),
+            engineeringBusy = false,
+            pendingApprovalsCount = 0,
+            hasVoiceError = false
+        )
+        assertEquals(com.example.ui.OrbVisualState.THINKING, thinkingState)
+
+        val (speakingState, _) = com.example.ui.OrbStateResolver.resolve(
+            listenState = com.example.voice.MicListenState.IDLE,
+            isSpeaking = true,
+            aiState = com.example.ui.AiStreamUiState.Idle,
+            dagNodes = emptyList(),
+            engineeringBusy = false,
+            pendingApprovalsCount = 0,
+            hasVoiceError = false
+        )
+        assertEquals(com.example.ui.OrbVisualState.SPEAKING, speakingState)
+
+        val singleNode = com.example.adaptive.DagTaskNode(
+            id = "n1", title = "Code Frontend", agent = com.example.adaptive.UnifiedAgent.FRONTEND,
+            parallelGroup = 1, dependsOnIds = emptyList(), requiresApproval = false,
+            summaryOutput = "Writing UI", status = "RUNNING"
+        )
+        val (workingState, _) = com.example.ui.OrbStateResolver.resolve(
+            listenState = com.example.voice.MicListenState.IDLE,
+            isSpeaking = false,
+            aiState = com.example.ui.AiStreamUiState.Idle,
+            dagNodes = listOf(singleNode),
+            engineeringBusy = false,
+            pendingApprovalsCount = 0,
+            hasVoiceError = false
+        )
+        assertEquals(com.example.ui.OrbVisualState.WORKING, workingState)
+
+        val secondNode = singleNode.copy(id = "n2", title = "Generate Logo", agent = com.example.adaptive.UnifiedAgent.IMAGE_GEN)
+        val (multiState, _) = com.example.ui.OrbStateResolver.resolve(
+            listenState = com.example.voice.MicListenState.IDLE,
+            isSpeaking = false,
+            aiState = com.example.ui.AiStreamUiState.Idle,
+            dagNodes = listOf(singleNode, secondNode),
+            engineeringBusy = false,
+            pendingApprovalsCount = 0,
+            hasVoiceError = false
+        )
+        assertEquals(com.example.ui.OrbVisualState.MULTI_TASKING, multiState)
+
+        val (errorState, _) = com.example.ui.OrbStateResolver.resolve(
+            listenState = com.example.voice.MicListenState.IDLE,
+            isSpeaking = false,
+            aiState = com.example.ui.AiStreamUiState.Error("Timeout"),
+            dagNodes = emptyList(),
+            engineeringBusy = false,
+            pendingApprovalsCount = 0,
+            hasVoiceError = false
+        )
+        assertEquals(com.example.ui.OrbVisualState.ERROR, errorState)
+
+        val (approvalState, _) = com.example.ui.OrbStateResolver.resolve(
+            listenState = com.example.voice.MicListenState.IDLE,
+            isSpeaking = false,
+            aiState = com.example.ui.AiStreamUiState.Idle,
+            dagNodes = emptyList(),
+            engineeringBusy = false,
+            pendingApprovalsCount = 1,
+            hasVoiceError = false
+        )
+        assertEquals(com.example.ui.OrbVisualState.CONFIRMATION_REQUIRED, approvalState)
+
+        val awaitingNode = singleNode.copy(status = "AWAITING_APPROVAL", requiresApproval = true)
+        val (dagApprovalState, _) = com.example.ui.OrbStateResolver.resolve(
+            listenState = com.example.voice.MicListenState.IDLE,
+            isSpeaking = false,
+            aiState = com.example.ui.AiStreamUiState.Idle,
+            dagNodes = listOf(awaitingNode),
+            engineeringBusy = false,
+            pendingApprovalsCount = 0,
+            hasVoiceError = false
+        )
+        assertEquals(com.example.ui.OrbVisualState.CONFIRMATION_REQUIRED, dagApprovalState)
+    }
+
+    @Test
+    fun floatingEnumsAndDesktopOverlay_coverAllPanelsAndPolicies() {
+        assertEquals(10, com.example.ui.MiniWindowKind.entries.size)
+        assertEquals(4, com.example.ui.CompanionDisplayMode.entries.size)
+
+        val darkPal = com.example.ui.theme.SvHudPalette.fromAccentHex("#00D4FF", darkTheme = true)
+        val lightPal = com.example.ui.theme.SvHudPalette.fromAccentHex("#00D4FF", darkTheme = false)
+        assertTrue(darkPal.isDark)
+        assertFalse(lightPal.isDark)
+
+        val cfg = com.example.system.DesktopOverlayConfig(
+            alwaysOnTop = true,
+            systemTrayEnabled = true,
+            globalHotkey = "Ctrl+Shift+Space",
+            clickThroughIdleOrb = true,
+            reducedMotion = true
+        )
+        val json = com.example.system.DesktopOverlayBridge.buildOverlayPolicyJson(cfg)
+        assertTrue(json.contains("Ctrl+Shift+Space"))
+        assertTrue(json.contains("\"click_through_idle_orb\":true"))
+
+        val py = com.example.system.DesktopOverlayBridge.generateNativeDesktopCompanionScript(cfg)
+        assertTrue(py.contains("QSystemTrayIcon"))
+        assertTrue(py.contains("WindowStaysOnTopHint"))
+        assertTrue(py.contains("WindowTransparentForInput"))
+    }
 }

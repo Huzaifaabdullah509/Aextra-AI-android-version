@@ -332,6 +332,9 @@ class SvMainViewModel(application: Application) : AndroidViewModel(application) 
     val voiceState: StateFlow<JarvisVoiceState> = voiceEngine.state
 
     init {
+        SvLiveStateBus.onSendPrompt = { prompt -> sendCommand(prompt) }
+        SvLiveStateBus.onToggleVoice = { startRealTimeVoiceListener() }
+
         viewModelScope.launch {
             repository.ensureInitialData()
             repository.ensureOpsSeeded()
@@ -350,6 +353,73 @@ class SvMainViewModel(application: Application) : AndroidViewModel(application) 
                     micSensitivity = prefs.micSensitivity,
                     wakeWordPhrase = prefs.wakeWordPhrase
                 )
+            }
+        }
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(
+                preferences,
+                voiceState,
+                _chatAiState,
+                _companionState,
+                _engineeringState,
+                approvals,
+                messages,
+                _systemOpsState
+            ) { values ->
+                val prefs = values[0] as SvPreferences
+                val vState = values[1] as JarvisVoiceState
+                val ai = values[2] as AiStreamUiState
+                val comp = values[3] as CompanionUiState
+                val eng = values[4] as EngineeringStudioState
+                @Suppress("UNCHECKED_CAST")
+                val apps = values[5] as List<EnterpriseApprovalEntity>
+                @Suppress("UNCHECKED_CAST")
+                val msgs = values[6] as List<ChatMessageEntity>
+                val ops = values[7] as SystemOpsUiState
+
+                val pendingCount = apps.count { it.decision == "pending" } + if (ops.pendingPrivilegedOp != null) 1 else 0
+                val (orb, progress) = OrbStateResolver.resolve(
+                    listenState = vState.listenState,
+                    isSpeaking = vState.isSpeaking,
+                    aiState = ai,
+                    dagNodes = comp.dagNodes,
+                    engineeringBusy = eng.isRunning,
+                    pendingApprovalsCount = pendingCount,
+                    hasVoiceError = !vState.errorMessage.isNullOrBlank()
+                )
+                val runningDag = comp.dagNodes.filter {
+                    it.status.equals("RUNNING", ignoreCase = true) ||
+                        it.status.equals("QUEUED", ignoreCase = true)
+                }
+                val summary = when {
+                    runningDag.isNotEmpty() -> runningDag.joinToString(" · ") { "${it.agent.title}: ${it.title}" }
+                    eng.isRunning -> eng.statusBanner
+                    pendingCount > 0 -> "$pendingCount pending human approval(s)"
+                    else -> "${comp.activeMode.label} · ${comp.activeProjectContext}"
+                }
+                LiveFloatingSnapshot(
+                    assistantName = prefs.assistantName,
+                    orbState = orb,
+                    progressPct = progress,
+                    micAmplitude = vState.micRmsNormalized,
+                    partialTranscript = vState.partialTranscript,
+                    activeModeLabel = comp.activeMode.label,
+                    activePersonalityLabel = comp.blendedPersonalities.firstOrNull()?.label ?: "Balanced",
+                    activeProject = comp.activeProjectContext,
+                    runningAgentsCount = runningDag.size.coerceAtLeast(if (eng.isRunning) 1 else 0),
+                    activeAgentSummary = summary,
+                    pendingApprovalsCount = pendingCount,
+                    lastReplyPreview = msgs.lastOrNull { it.role == "model" }?.content?.take(220).orEmpty(),
+                    darkTheme = prefs.darkTheme,
+                    accentHex = prefs.accentHex,
+                    orbSizeDp = prefs.floatingOrbSizeDp,
+                    orbOpacity = prefs.floatingOrbOpacity,
+                    reducedMotion = prefs.reducedMotion,
+                    serviceRunning = SvLiveStateBus.snapshot.value.serviceRunning,
+                    dagNodes = comp.dagNodes
+                )
+            }.collect { snapshot ->
+                SvLiveStateBus.publish(snapshot)
             }
         }
     }
@@ -2967,6 +3037,80 @@ class SvMainViewModel(application: Application) : AndroidViewModel(application) 
             _systemOpsState.value = _systemOpsState.value.copy(
                 lastActionStatus = msg,
                 automationLog = (listOf("[SYNC] $msg") + _systemOpsState.value.automationLog).take(12)
+            )
+        }
+    }
+
+    fun setFloatingInterfaceSettings(
+        orbEnabled: Boolean? = null,
+        orbSizeDp: Int? = null,
+        orbOpacity: Float? = null,
+        reducedMotion: Boolean? = null,
+        alwaysOnTopOverlay: Boolean? = null,
+        clickThroughIdleOrb: Boolean? = null,
+        desktopHotkey: String? = null
+    ) {
+        viewModelScope.launch {
+            repository.setFloatingInterfaceSettings(
+                orbEnabled = orbEnabled,
+                orbSizeDp = orbSizeDp,
+                orbOpacity = orbOpacity,
+                reducedMotion = reducedMotion,
+                alwaysOnTopOverlay = alwaysOnTopOverlay,
+                clickThroughIdleOrb = clickThroughIdleOrb,
+                desktopHotkey = desktopHotkey
+            )
+        }
+    }
+
+    fun saveQuickWorkspaceNote(content: String) {
+        saveCollabNote(content)
+        _systemOpsState.value = _systemOpsState.value.copy(
+            lastActionStatus = "Saved workspace quick note (${content.length} chars)."
+        )
+    }
+
+    fun syncDesktopOverlayToDevice(device: PairedDeviceEntity) {
+        viewModelScope.launch {
+            val prefs = preferences.value
+            val cfg = com.example.system.DesktopOverlayConfig(
+                alwaysOnTop = prefs.alwaysOnTopOverlay,
+                systemTrayEnabled = true,
+                globalHotkey = prefs.desktopHotkey,
+                clickThroughIdleOrb = prefs.clickThroughIdleOrb,
+                autoStartOnLogin = false,
+                screenAwareConsent = SvAccessibilityBridge.snapshot.value.connected,
+                orbOpacity = prefs.floatingOrbOpacity,
+                reducedMotion = prefs.reducedMotion,
+                darkTheme = prefs.darkTheme
+            )
+            val res = com.example.system.DesktopOverlayBridge.syncOverlayPolicy(device, cfg)
+            val msg = res.getOrElse { it.localizedMessage ?: "Desktop overlay sync failed" }
+            repository.logAudit("Desktop Overlay", "Sync policy (${cfg.globalHotkey})", device.name, 2, if (res.isSuccess) "ALLOWED" else "FAILED", msg)
+            _systemOpsState.value = _systemOpsState.value.copy(
+                lastActionStatus = msg,
+                automationLog = (listOf("[OVERLAY] $msg") + _systemOpsState.value.automationLog).take(12)
+            )
+        }
+    }
+
+    fun exportDesktopCompanionScript() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val prefs = preferences.value
+            val cfg = com.example.system.DesktopOverlayConfig(
+                alwaysOnTop = prefs.alwaysOnTopOverlay,
+                systemTrayEnabled = true,
+                globalHotkey = prefs.desktopHotkey,
+                clickThroughIdleOrb = prefs.clickThroughIdleOrb,
+                orbOpacity = prefs.floatingOrbOpacity,
+                reducedMotion = prefs.reducedMotion,
+                darkTheme = prefs.darkTheme
+            )
+            val file = com.example.system.DesktopOverlayBridge.exportCompanionScriptToAppStorage(getApplication(), cfg)
+            val msg = "Exported Ubuntu/Windows PySide6 tray & floating orb companion: ${file.absolutePath}"
+            _systemOpsState.value = _systemOpsState.value.copy(
+                lastActionStatus = msg,
+                automationLog = (listOf("[EXPORT] $msg") + _systemOpsState.value.automationLog).take(12)
             )
         }
     }

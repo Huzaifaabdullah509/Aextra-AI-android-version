@@ -57,10 +57,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.example.data.local.AuditLogEntity
 import com.example.data.local.BackgroundJobEntity
 import com.example.data.local.PairedDeviceEntity
@@ -150,7 +157,10 @@ fun DeviceOpsScreen(
     onExecuteComputerUse: (AppAdapterKind, String, String) -> Unit = { _, _, _ -> },
     onCaptureScreenSnapshot: (Activity?) -> Unit = {},
     onRunGamingDiagnostics: (Int) -> Unit = {},
-    onSendCaptureToEditor: (String) -> Unit = {}
+    onSendCaptureToEditor: (String) -> Unit = {},
+    onSetFloatingInterfaceSettings: (Boolean?, Int?, Float?, Boolean?, Boolean?, Boolean?, String?) -> Unit = { _, _, _, _, _, _, _ -> },
+    onSyncDesktopOverlay: (PairedDeviceEntity) -> Unit = {},
+    onExportDesktopScript: () -> Unit = {}
 ) {
     val pal = LocalSvPalette.current
     val activity = LocalActivity.current
@@ -248,7 +258,10 @@ fun DeviceOpsScreen(
                     onRunMobileAutomationTapById = onRunMobileAutomationTapById,
                     onRunMobileAutomationInput = onRunMobileAutomationInput,
                     onRunMobileAutomationMacro = onRunMobileAutomationMacro,
-                    onSyncCompanionContext = onSyncCompanionContext
+                    onSyncCompanionContext = onSyncCompanionContext,
+                    onSetFloatingInterfaceSettings = onSetFloatingInterfaceSettings,
+                    onSyncDesktopOverlay = onSyncDesktopOverlay,
+                    onExportDesktopScript = onExportDesktopScript
                 )
                 1 -> AppsAndFilesTab(
                     opsState = opsState,
@@ -371,9 +384,13 @@ private fun OpsDashboardTab(
     onRunMobileAutomationTapById: (String) -> Unit,
     onRunMobileAutomationInput: (String, String) -> Unit,
     onRunMobileAutomationMacro: () -> Unit,
-    onSyncCompanionContext: (PairedDeviceEntity) -> Unit
+    onSyncCompanionContext: (PairedDeviceEntity) -> Unit,
+    onSetFloatingInterfaceSettings: (Boolean?, Int?, Float?, Boolean?, Boolean?, Boolean?, String?) -> Unit,
+    onSyncDesktopOverlay: (PairedDeviceEntity) -> Unit,
+    onExportDesktopScript: () -> Unit
 ) {
     val pal = LocalSvPalette.current
+    val context = LocalContext.current
     val hw = opsState.hardwareProfile
 
     HoloPanel(
@@ -533,6 +550,116 @@ private fun OpsDashboardTab(
             }
             OutlinedButton(onClick = { onOpenSettings("notifications") }, modifier = Modifier.weight(1f)) {
                 Text("NOTIFICATIONS", fontSize = 10.sp, color = pal.pri)
+            }
+        }
+    }
+
+    HoloPanel(
+        title = "FLOATING OVERLAY & DESKTOP SHELL",
+        code = if (com.example.system.SvFloatingOverlayController.canDrawOverlays(context)) "OVERLAY READY" else "PERM NEEDED"
+    ) {
+        val overlayPermGranted = com.example.system.SvFloatingOverlayController.canDrawOverlays(context)
+        var overlayRunning by remember { mutableStateOf(com.example.ui.SvLiveStateBus.snapshot.value.serviceRunning) }
+        var hotkeyDraft by remember(preferences.desktopHotkey) { mutableStateOf(preferences.desktopHotkey) }
+
+        val notifLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission()
+        ) { }
+
+        HudDataRow(
+            "ANDROID SYSTEM OVERLAY",
+            if (overlayPermGranted) "GRANTED" else "REQUIRES SYSTEM_ALERT_WINDOW",
+            if (overlayPermGranted) pal.green else SvWarning
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(
+                onClick = { com.example.system.SvFloatingOverlayController.openOverlayPermissionSettings(context) },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("grant_overlay_permission_button")
+            ) {
+                Text("OVERLAY SETTINGS", fontSize = 10.sp, color = pal.pri)
+            }
+            Button(
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                        if (!granted) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    if (!overlayPermGranted) {
+                        com.example.system.SvFloatingOverlayController.openOverlayPermissionSettings(context)
+                    } else if (overlayRunning) {
+                        com.example.system.SvFloatingOverlayController.stopOverlay(context)
+                        overlayRunning = false
+                    } else {
+                        overlayRunning = com.example.system.SvFloatingOverlayController.startOverlay(context)
+                    }
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("toggle_system_bubble_button")
+            ) {
+                Text(
+                    text = if (overlayRunning) "STOP BUBBLE" else "START BUBBLE",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Desktop Always-on-Top Orb", color = pal.white, fontSize = 11.sp)
+            Switch(
+                checked = preferences.alwaysOnTopOverlay,
+                onCheckedChange = { onSetFloatingInterfaceSettings(null, null, null, null, it, null, null) }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Click-Through Idle Desktop Orb", color = pal.white, fontSize = 11.sp)
+            Switch(
+                checked = preferences.clickThroughIdleOrb,
+                onCheckedChange = { onSetFloatingInterfaceSettings(null, null, null, null, null, it, null) }
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = hotkeyDraft,
+                onValueChange = { hotkeyDraft = it },
+                label = { Text("Desktop Global Hotkey") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedButton(onClick = {
+                onSetFloatingInterfaceSettings(null, null, null, null, null, null, hotkeyDraft)
+            }) {
+                Text("SAVE", fontSize = 10.sp)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val firstAuthorizedHost = pairedDevices.firstOrNull { it.authorized }
+            OutlinedButton(
+                onClick = { firstAuthorizedHost?.let(onSyncDesktopOverlay) },
+                enabled = firstAuthorizedHost != null,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("SYNC DESKTOP TRAY", fontSize = 9.sp, color = pal.pri)
+            }
+            OutlinedButton(
+                onClick = onExportDesktopScript,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("export_desktop_companion_button")
+            ) {
+                Text("EXPORT DESKTOP ORB", fontSize = 9.sp, color = pal.green)
             }
         }
     }

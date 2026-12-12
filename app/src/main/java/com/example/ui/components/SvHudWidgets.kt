@@ -29,7 +29,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
@@ -66,6 +68,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.OrbVisualState
 import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.LocalSvPalette
 import com.example.ui.theme.MonoFontFamily
@@ -408,7 +411,9 @@ fun HudHeaderBar(
     assistantName: String,
     protocolText: String = "MARK LVII",
     onOpenSetup: () -> Unit,
-    onOpenControls: () -> Unit
+    onOpenControls: () -> Unit,
+    onOpenPalette: (() -> Unit)? = null,
+    onOpenCompanionMode: (() -> Unit)? = null
 ) {
     val pal = LocalSvPalette.current
     var clockStr by remember { mutableStateOf("") }
@@ -503,6 +508,32 @@ fun HudHeaderBar(
                     color = pal.pri
                 )
                 Spacer(modifier = Modifier.width(4.dp))
+                if (onOpenPalette != null) {
+                    IconButton(
+                        onClick = onOpenPalette,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Bolt,
+                            contentDescription = "Quick Command Palette",
+                            tint = pal.green,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                if (onOpenCompanionMode != null) {
+                    IconButton(
+                        onClick = onOpenCompanionMode,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Fullscreen,
+                            contentDescription = "Full-Screen Companion Mode",
+                            tint = pal.acc,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
                 IconButton(
                     onClick = onOpenSetup,
                     modifier = Modifier.size(40.dp)
@@ -553,6 +584,10 @@ fun HudCenterCanvas(
     muted: Boolean,
     micAmplitude: Float = 0f,
     partialTranscript: String = "",
+    orbState: OrbVisualState? = null,
+    progressPct: Float = 0f,
+    activeAgentsCount: Int = 0,
+    reducedMotion: Boolean = false,
     modifier: Modifier = Modifier,
     onToggleStyle: () -> Unit
 ) {
@@ -598,7 +633,7 @@ fun HudCenterCanvas(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "HUD // ${if (hudStyle == "face") "HOLO AVATAR" else "3D REACTOR"}",
+                text = "HUD // ${if (hudStyle == "face") "HOLO AVATAR" else "PARTICLE ORB"}",
                 style = TextStyle(fontFamily = MonoFontFamily, fontSize = 9.sp, letterSpacing = 1.2.sp),
                 color = pal.textDim
             )
@@ -635,7 +670,20 @@ fun HudCenterCanvas(
             if (hudStyle == "face") {
                 HoloAvatarFace(mode = mode, muted = muted, size = 132.dp)
             } else {
-                ReactorCoreOrb(mode = mode, size = 132.dp)
+                val resolvedOrb = orbState ?: when (mode) {
+                    ReactorMode.LISTENING -> OrbVisualState.LISTENING
+                    ReactorMode.THINKING -> OrbVisualState.THINKING
+                    ReactorMode.STREAMING -> OrbVisualState.SPEAKING
+                    ReactorMode.IDLE -> OrbVisualState.IDLE
+                }
+                ParticleAiOrb(
+                    orbState = resolvedOrb,
+                    size = 132.dp,
+                    micAmplitude = micAmplitude,
+                    progressPct = progressPct,
+                    activeAgentsCount = activeAgentsCount,
+                    reducedMotion = reducedMotion
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))

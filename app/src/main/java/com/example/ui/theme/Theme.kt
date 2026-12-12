@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -29,40 +30,69 @@ fun SvAiTheme(
     accentHex: String = "#00D4FF",
     content: @Composable () -> Unit
 ) {
-    val palette = SvHudPalette.fromAccentHex(accentHex)
-    val colorScheme = darkColorScheme(
-        primary = palette.pri,
-        onPrimary = Color(0xFF00141B),
-        primaryContainer = palette.priGhost,
-        onPrimaryContainer = palette.text,
-        secondary = palette.acc,
-        onSecondary = Color.White,
-        secondaryContainer = palette.border,
-        onSecondaryContainer = palette.white,
-        tertiary = palette.acc2,
-        onTertiary = Color.White,
-        background = palette.bg,
-        onBackground = palette.white,
-        surface = palette.panel,
-        onSurface = palette.white,
-        surfaceVariant = palette.panel2,
-        onSurfaceVariant = palette.textMed,
-        surfaceContainerLowest = palette.bg,
-        surfaceContainerLow = palette.panel,
-        surfaceContainer = palette.panel2,
-        surfaceContainerHigh = palette.priGhost,
-        outline = palette.border,
-        outlineVariant = palette.borderAccent,
-        error = palette.red,
-        onError = Color.White
-    )
+    val palette = SvHudPalette.fromAccentHex(accentHex, darkTheme = darkTheme)
+    val colorScheme = if (darkTheme) {
+        darkColorScheme(
+            primary = palette.pri,
+            onPrimary = Color(0xFF00141B),
+            primaryContainer = palette.priGhost,
+            onPrimaryContainer = palette.text,
+            secondary = palette.acc,
+            onSecondary = Color.White,
+            secondaryContainer = palette.border,
+            onSecondaryContainer = palette.white,
+            tertiary = palette.acc2,
+            onTertiary = Color.White,
+            background = palette.bg,
+            onBackground = palette.white,
+            surface = palette.panel,
+            onSurface = palette.white,
+            surfaceVariant = palette.panel2,
+            onSurfaceVariant = palette.textMed,
+            surfaceContainerLowest = palette.bg,
+            surfaceContainerLow = palette.panel,
+            surfaceContainer = palette.panel2,
+            surfaceContainerHigh = palette.priGhost,
+            outline = palette.border,
+            outlineVariant = palette.borderAccent,
+            error = palette.red,
+            onError = Color.White
+        )
+    } else {
+        lightColorScheme(
+            primary = palette.pri,
+            onPrimary = Color.White,
+            primaryContainer = palette.priGhost,
+            onPrimaryContainer = palette.text,
+            secondary = palette.acc,
+            onSecondary = Color.White,
+            secondaryContainer = palette.border,
+            onSecondaryContainer = palette.white,
+            tertiary = palette.acc2,
+            onTertiary = Color.White,
+            background = palette.bg,
+            onBackground = palette.white,
+            surface = palette.panel,
+            onSurface = palette.white,
+            surfaceVariant = palette.panel2,
+            onSurfaceVariant = palette.textMed,
+            surfaceContainerLowest = palette.bg,
+            surfaceContainerLow = palette.panel,
+            surfaceContainer = palette.panel2,
+            surfaceContainerHigh = palette.priGhost,
+            outline = palette.border,
+            outlineVariant = palette.borderAccent,
+            error = palette.red,
+            onError = Color.White
+        )
+    }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
             }
         }
     }

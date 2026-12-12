@@ -1,8 +1,11 @@
 package com.example.ui
 
+import android.app.Activity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -63,6 +66,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -76,21 +87,28 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.system.SvFloatingOverlayController
+import com.example.ui.components.FloatingAiOrbBubble
+import com.example.ui.components.FloatingAssistantWindow
+import com.example.ui.components.FloatingMiniWindowsLayer
 import com.example.ui.components.HoloPanel
 import com.example.ui.components.HudDataRow
 import com.example.ui.components.HudHeaderBar
 import com.example.ui.components.HudStatusStrip
+import com.example.ui.components.QuickCommandPaletteOverlay
 import com.example.ui.screens.CommandScreen
 import com.example.ui.screens.CompanionScreen
 import com.example.ui.screens.CreativeScreen
 import com.example.ui.screens.DeviceOpsScreen
 import com.example.ui.screens.EnterpriseScreen
+import com.example.ui.screens.FullScreenCompanionOverlay
 import com.example.ui.screens.StudioScreen
 import com.example.ui.screens.ToolsScreen
 import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.LocalSvPalette
 import com.example.ui.theme.MonoFontFamily
 import java.util.Locale
+import kotlin.math.roundToInt
 
 object NavRoutes {
     const val COMMAND = "command"
@@ -172,8 +190,57 @@ fun SvAppShell(viewModel: SvMainViewModel) {
     val gamingReport by viewModel.gamingReport.collectAsStateWithLifecycle()
     val researchReport by viewModel.researchReport.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
+    val activity = LocalActivity.current
     var showSetupDrawer by remember { mutableStateOf(false) }
     var showControlsDrawer by remember { mutableStateOf(false) }
+    var floatingWindowOpen by remember { mutableStateOf(false) }
+    var floatingWindowMinimized by remember { mutableStateOf(false) }
+    var companionOverlayOpen by remember { mutableStateOf(false) }
+    var companionDisplayMode by remember { mutableStateOf(CompanionDisplayMode.ORB_ONLY) }
+    var commandPaletteVisible by remember { mutableStateOf(false) }
+    var openMiniWindows by remember { mutableStateOf<List<MiniWindowInstance>>(emptyList()) }
+    var nextZOrder by remember { androidx.compose.runtime.mutableIntStateOf(1) }
+
+    val pendingApprovalsCount = approvals.count { it.decision == "pending" } +
+        if (systemOpsState.pendingPrivilegedOp != null) 1 else 0
+    val (orbState, progressPct) = remember(
+        voiceState.listenState,
+        voiceState.isSpeaking,
+        chatAiState,
+        companionState.dagNodes,
+        engState.isRunning,
+        pendingApprovalsCount,
+        voiceState.errorMessage
+    ) {
+        OrbStateResolver.resolve(
+            listenState = voiceState.listenState,
+            isSpeaking = voiceState.isSpeaking,
+            aiState = chatAiState,
+            dagNodes = companionState.dagNodes,
+            engineeringBusy = engState.isRunning,
+            pendingApprovalsCount = pendingApprovalsCount,
+            hasVoiceError = !voiceState.errorMessage.isNullOrBlank()
+        )
+    }
+
+    val openOrFocusMiniWindow: (MiniWindowKind) -> Unit = { kind ->
+        val z = nextZOrder++
+        val existing = openMiniWindows.firstOrNull { it.kind == kind }
+        openMiniWindows = if (existing != null) {
+            openMiniWindows.map {
+                if (it.kind == kind) it.copy(isMinimized = false, zOrder = z) else it
+            }
+        } else {
+            val offsetStep = (openMiniWindows.size % 5) * 18f
+            openMiniWindows + MiniWindowInstance(
+                kind = kind,
+                offsetX = 16f + offsetStep,
+                offsetY = 58f + offsetStep,
+                zOrder = z
+            )
+        }
+    }
 
     val navigateToTab: (String) -> Unit = { route ->
         val validRoute = if (navItems.any { it.route == route }) route else NavRoutes.COMMAND
@@ -184,7 +251,31 @@ fun SvAppShell(viewModel: SvMainViewModel) {
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { keyEvent ->
+                if (keyEvent.type == KeyEventType.KeyDown) {
+                    val mod = keyEvent.isCtrlPressed || keyEvent.isMetaPressed
+                    when {
+                        mod && keyEvent.key == Key.K -> {
+                            commandPaletteVisible = !commandPaletteVisible
+                            true
+                        }
+                        mod && keyEvent.isShiftPressed && keyEvent.key == Key.C -> {
+                            companionOverlayOpen = !companionOverlayOpen
+                            true
+                        }
+                        keyEvent.key == Key.Escape && (commandPaletteVisible || companionOverlayOpen) -> {
+                            commandPaletteVisible = false
+                            companionOverlayOpen = false
+                            true
+                        }
+                        else -> false
+                    }
+                } else false
+            }
+    ) {
         val useRail = maxWidth >= 600.dp
 
         Scaffold(
@@ -195,7 +286,9 @@ fun SvAppShell(viewModel: SvMainViewModel) {
                     assistantName = preferences.assistantName,
                     protocolText = "MARK LVII",
                     onOpenSetup = { showSetupDrawer = true },
-                    onOpenControls = { showControlsDrawer = true }
+                    onOpenControls = { showControlsDrawer = true },
+                    onOpenPalette = { commandPaletteVisible = true },
+                    onOpenCompanionMode = { companionOverlayOpen = true }
                 )
             },
             bottomBar = {
@@ -395,7 +488,10 @@ fun SvAppShell(viewModel: SvMainViewModel) {
                             onSendCaptureToEditor = { path ->
                                 viewModel.sendCaptureImageToEditor(path)
                                 navigateToTab(NavRoutes.CREATIVE)
-                            }
+                            },
+                            onSetFloatingInterfaceSettings = viewModel::setFloatingInterfaceSettings,
+                            onSyncDesktopOverlay = viewModel::syncDesktopOverlayToDevice,
+                            onExportDesktopScript = viewModel::exportDesktopCompanionScript
                         )
                     }
                     composable(NavRoutes.ENTERPRISE) {
@@ -497,6 +593,215 @@ fun SvAppShell(viewModel: SvMainViewModel) {
                 }
             }
         }
+
+        // Layer 2: Multi-Window Draggable/Resizable Floating Mini-Panels
+        if (!companionOverlayOpen) {
+            FloatingMiniWindowsLayer(
+                windows = openMiniWindows,
+                maxWidthDp = maxWidth,
+                maxHeightDp = maxHeight,
+                preferences = preferences,
+                orbState = orbState,
+                progressPct = progressPct,
+                aiState = chatAiState,
+                voiceState = voiceState,
+                muted = muted,
+                telemetry = telemetry,
+                hardwareProfile = systemOpsState.hardwareProfile,
+                messages = messages,
+                tasks = tasks,
+                backgroundJobs = backgroundJobs,
+                approvals = approvals,
+                pendingPrivilegedOp = systemOpsState.pendingPrivilegedOp,
+                companionState = companionState,
+                engState = engState,
+                notifications = bridgedNotifications,
+                collabNote = collabNote,
+                companionMemory = companionMemory,
+                imageGenState = imageGenState,
+                mediaAssets = mediaAssets,
+                projectContexts = projectContexts,
+                onBringToFront = { kind ->
+                    val z = nextZOrder++
+                    openMiniWindows = openMiniWindows.map { if (it.kind == kind) it.copy(zOrder = z) else it }
+                },
+                onMoveWindow = { kind, dx, dy ->
+                    openMiniWindows = openMiniWindows.map {
+                        if (it.kind == kind) it.copy(offsetX = (it.offsetX + dx).coerceAtLeast(8f), offsetY = (it.offsetY + dy).coerceAtLeast(16f)) else it
+                    }
+                },
+                onResizeWindow = { kind, dw, dh ->
+                    openMiniWindows = openMiniWindows.map {
+                        if (it.kind == kind) it.copy(widthDp = (it.widthDp + dw).coerceIn(220f, 520f), heightDp = (it.heightDp + dh).coerceIn(180f, 540f)) else it
+                    }
+                },
+                onToggleMinimize = { kind ->
+                    openMiniWindows = openMiniWindows.map {
+                        if (it.kind == kind) it.copy(isMinimized = !it.isMinimized) else it
+                    }
+                },
+                onToggleMaximize = { kind ->
+                    openMiniWindows = openMiniWindows.map {
+                        if (it.kind == kind) it.copy(isMaximized = !it.isMaximized, isMinimized = false) else it
+                    }
+                },
+                onCloseWindow = { kind ->
+                    openMiniWindows = openMiniWindows.filterNot { it.kind == kind }
+                },
+                onSendCommand = viewModel::sendCommand,
+                onStartVoice = viewModel::startRealTimeVoiceListener,
+                onToggleMute = viewModel::toggleMute,
+                onAdvanceTask = viewModel::advanceEnterpriseTask,
+                onDecideApproval = viewModel::decideApproval,
+                onApprovePrivilegedOp = viewModel::approvePendingPrivilegedOp,
+                onDenyPrivilegedOp = viewModel::denyPendingPrivilegedOp,
+                onSaveQuickNote = viewModel::saveQuickWorkspaceNote,
+                onSelectProjectContext = viewModel::selectProjectContext
+            )
+
+            // Layer 3: Expandable, Draggable, Resizable Floating Assistant Window
+            FloatingAssistantWindow(
+                visible = floatingWindowOpen && !floatingWindowMinimized,
+                maxWidthDp = maxWidth,
+                maxHeightDp = maxHeight,
+                preferences = preferences,
+                orbState = orbState,
+                progressPct = progressPct,
+                voiceState = voiceState,
+                aiState = chatAiState,
+                companionState = companionState,
+                engState = engState,
+                messages = messages,
+                tasks = tasks,
+                approvals = approvals,
+                pendingPrivilegedOp = systemOpsState.pendingPrivilegedOp,
+                onSendCommand = viewModel::sendCommand,
+                onStartVoice = viewModel::startRealTimeVoiceListener,
+                onInterrupt = viewModel::interruptCommand,
+                onMinimize = { floatingWindowMinimized = true },
+                onClose = {
+                    floatingWindowOpen = false
+                    floatingWindowMinimized = false
+                },
+                onEnterCompanion = {
+                    floatingWindowOpen = false
+                    companionOverlayOpen = true
+                },
+                onOpenPalette = { commandPaletteVisible = true },
+                onOpenMiniWindow = openOrFocusMiniWindow,
+                onDecideApproval = viewModel::decideApproval,
+                onApprovePrivilegedOp = viewModel::approvePendingPrivilegedOp,
+                onDenyPrivilegedOp = viewModel::denyPendingPrivilegedOp
+            )
+
+            // Layer 4: Draggable 8-State Floating Particle AI Orb
+            if (preferences.floatingOrbEnabled) {
+                FloatingAiOrbBubble(
+                    maxWidthDp = maxWidth,
+                    maxHeightDp = maxHeight,
+                    preferences = preferences,
+                    orbState = orbState,
+                    progressPct = progressPct,
+                    micAmplitude = voiceState.micRmsNormalized,
+                    runningAgentsCount = companionState.dagNodes.count { it.status.equals("RUNNING", ignoreCase = true) }
+                        .coerceAtLeast(if (engState.isRunning) 1 else 0),
+                    pendingApprovalsCount = pendingApprovalsCount,
+                    isWindowMinimized = floatingWindowOpen && floatingWindowMinimized,
+                    onTapOrb = {
+                        if (!floatingWindowOpen) {
+                            floatingWindowOpen = true
+                            floatingWindowMinimized = false
+                        } else if (floatingWindowMinimized) {
+                            floatingWindowMinimized = false
+                        } else {
+                            floatingWindowOpen = false
+                        }
+                    },
+                    onDoubleTapOrb = { companionOverlayOpen = true },
+                    onStartVoice = viewModel::startRealTimeVoiceListener,
+                    onOpenPalette = { commandPaletteVisible = true },
+                    onOpenMiniWindow = openOrFocusMiniWindow,
+                    onCycleOrbSize = {
+                        val nextSize = when {
+                            preferences.floatingOrbSizeDp < 58 -> 62
+                            preferences.floatingOrbSizeDp < 78 -> 84
+                            else -> 50
+                        }
+                        viewModel.setFloatingInterfaceSettings(orbSizeDp = nextSize)
+                    },
+                    onCycleOpacity = {
+                        val nextOp = when {
+                            preferences.floatingOrbOpacity > 0.88f -> 0.72f
+                            preferences.floatingOrbOpacity > 0.62f -> 0.50f
+                            else -> 0.96f
+                        }
+                        viewModel.setFloatingInterfaceSettings(orbOpacity = nextOp)
+                    },
+                    onToggleReducedMotion = {
+                        viewModel.setFloatingInterfaceSettings(reducedMotion = !preferences.reducedMotion)
+                    },
+                    onHideOrb = {
+                        viewModel.setFloatingInterfaceSettings(orbEnabled = false)
+                    },
+                    onLaunchSystemBubble = {
+                        if (SvFloatingOverlayController.canDrawOverlays(context)) {
+                            SvFloatingOverlayController.startOverlay(context)
+                        } else {
+                            SvFloatingOverlayController.openOverlayPermissionSettings(context)
+                        }
+                    }
+                )
+            }
+        }
+
+        // Layer 5: Global Quick Command Palette (Ctrl+K)
+        QuickCommandPaletteOverlay(
+            visible = commandPaletteVisible,
+            onDismiss = { commandPaletteVisible = false },
+            onStartVoice = viewModel::startRealTimeVoiceListener,
+            onEnterCompanion = { companionOverlayOpen = true },
+            onNavigateToTab = navigateToTab,
+            onOpenMiniWindow = openOrFocusMiniWindow,
+            onSendCommand = viewModel::sendCommand,
+            onCaptureScreen = { viewModel.captureActivityWindowSnapshot(activity) },
+            onLaunchSystemOverlay = {
+                if (SvFloatingOverlayController.canDrawOverlays(context)) {
+                    if (SvLiveStateBus.snapshot.value.serviceRunning) {
+                        SvFloatingOverlayController.stopOverlay(context)
+                    } else {
+                        SvFloatingOverlayController.startOverlay(context)
+                    }
+                } else {
+                    SvFloatingOverlayController.openOverlayPermissionSettings(context)
+                }
+            }
+        )
+
+        // Layer 6: Immersive Full-Screen Companion Mode
+        if (companionOverlayOpen) {
+            FullScreenCompanionOverlay(
+                preferences = preferences,
+                displayMode = companionDisplayMode,
+                orbState = orbState,
+                progressPct = progressPct,
+                voiceState = voiceState,
+                aiState = chatAiState,
+                muted = muted,
+                companionState = companionState,
+                messages = messages,
+                tasks = tasks,
+                projectContexts = projectContexts,
+                onChangeDisplayMode = { companionDisplayMode = it },
+                onSendCommand = viewModel::sendCommand,
+                onStartVoice = viewModel::startRealTimeVoiceListener,
+                onToggleMute = viewModel::toggleMute,
+                onToggleContinuousVoice = viewModel::toggleContinuousVoiceMode,
+                onInterrupt = viewModel::interruptCommand,
+                onSelectProjectContext = viewModel::selectProjectContext,
+                onOpenPalette = { commandPaletteVisible = true },
+                onExit = { companionOverlayOpen = false }
+            )
+        }
     }
 
     // ── SETUP Drawer (sv-ai/gui/window.py _toggle_setup_drawer) ────────────
@@ -577,6 +882,13 @@ fun SvAppShell(viewModel: SvMainViewModel) {
                         label = { Text("Hex Accent (#RRGGBB)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    ControlToggleRow(
+                        title = "Dark Cosmic Theme",
+                        subtitle = "Switch between Deep Navy Dark HUD and Bright Light Workspace",
+                        checked = preferences.darkTheme,
+                        onToggle = { viewModel.toggleDarkTheme() }
                     )
                     Spacer(Modifier.height(10.dp))
                     Button(
@@ -698,6 +1010,66 @@ fun SvAppShell(viewModel: SvMainViewModel) {
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("INTERRUPT ACTIVE AI & VOICE", color = pal.red)
+                    }
+                }
+
+                HoloPanel(title = "FLOATING ORB & MINI-WINDOWS", code = "OVERLAY") {
+                    ControlToggleRow(
+                        title = "Show Floating AI Orb",
+                        subtitle = "Draggable particle orb (Tap: Window, 2xTap: Companion, Hold: Menu)",
+                        checked = preferences.floatingOrbEnabled,
+                        onToggle = { viewModel.setFloatingInterfaceSettings(orbEnabled = !preferences.floatingOrbEnabled) }
+                    )
+                    ControlToggleRow(
+                        title = "Reduced-Motion Accessibility",
+                        subtitle = "Soften orbital spin & transition motion for sensitive hardware/eyes",
+                        checked = preferences.reducedMotion,
+                        onToggle = { viewModel.setFloatingInterfaceSettings(reducedMotion = !preferences.reducedMotion) }
+                    )
+                    Text(
+                        text = "ORB SIZE (${preferences.floatingOrbSizeDp}dp)",
+                        style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 10.sp, letterSpacing = 1.sp),
+                        color = pal.pri
+                    )
+                    Slider(
+                        value = preferences.floatingOrbSizeDp.toFloat(),
+                        onValueChange = { viewModel.setFloatingInterfaceSettings(orbSizeDp = it.roundToInt()) },
+                        valueRange = 44f..104f
+                    )
+                    Text(
+                        text = "ORB OPACITY (${(preferences.floatingOrbOpacity * 100).roundToInt()}%)",
+                        style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 10.sp, letterSpacing = 1.sp),
+                        color = pal.pri
+                    )
+                    Slider(
+                        value = preferences.floatingOrbOpacity,
+                        onValueChange = { viewModel.setFloatingInterfaceSettings(orbOpacity = it) },
+                        valueRange = 0.35f..1.0f
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        MiniWindowKind.entries.forEach { kind ->
+                            OutlinedButton(onClick = {
+                                openOrFocusMiniWindow(kind)
+                                showControlsDrawer = false
+                            }) {
+                                Text(kind.shortTag, fontSize = 10.sp, color = pal.pri)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = {
+                            showControlsDrawer = false
+                            companionOverlayOpen = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("OPEN FULL-SCREEN COMPANION MODE", color = pal.acc2)
                     }
                 }
                 Spacer(Modifier.height(16.dp))

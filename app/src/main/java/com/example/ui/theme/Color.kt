@@ -33,6 +33,7 @@ val SvBarBg = Color(0xFF0F0C22)       // C.BAR_BG
  * Hue-shifted live HUD palette replicating gui/theme.py's apply_ui_accent().
  */
 data class SvHudPalette(
+    val isDark: Boolean = true,
     val bg: Color = SvBg,
     val panel: Color = SvPanel,
     val panel2: Color = SvPanel2,
@@ -74,10 +75,13 @@ data class SvHudPalette(
     }
 
     companion object {
-        fun fromAccentHex(hex: String): SvHudPalette {
+        fun fromAccentHex(hex: String, darkTheme: Boolean = true): SvHudPalette {
             val clean = hex.trim().lowercase()
-            if (!clean.startsWith("#") || clean.length != 7) return SvHudPalette()
-            val rgb = clean.drop(1).toIntOrNull(16) ?: return SvHudPalette()
+            val valid = clean.startsWith("#") && clean.length == 7
+            val rgb = if (valid) clean.drop(1).toIntOrNull(16) else null
+            if (rgb == null) {
+                return if (darkTheme) SvHudPalette() else lightPalette(SvCyan, SvIndigo, SvMagenta)
+            }
             val targetHsv = FloatArray(3)
             android.graphics.Color.RGBToHSV((rgb shr 16) and 0xFF, (rgb shr 8) and 0xFF, rgb and 0xFF, targetHsv)
 
@@ -97,7 +101,16 @@ data class SvHudPalette(
                 return Color(android.graphics.Color.HSVToColor(hsv))
             }
 
+            if (!darkTheme) {
+                return lightPalette(
+                    pri = shift(Color(0xFF0077CC)),
+                    acc = SvIndigo,
+                    acc2 = SvMagenta
+                )
+            }
+
             return SvHudPalette(
+                isDark = true,
                 bg = shift(SvBg),
                 panel = shift(SvPanel),
                 panel2 = shift(SvPanel2),
@@ -112,6 +125,31 @@ data class SvHudPalette(
                 textMed = shift(SvTextMed),
                 white = shift(SvWhite),
                 barBg = shift(SvBarBg)
+            )
+        }
+
+        private fun lightPalette(pri: Color, acc: Color, acc2: Color): SvHudPalette {
+            return SvHudPalette(
+                isDark = false,
+                bg = Color(0xFFF1F5FB),
+                panel = Color(0xFFFFFFFF),
+                panel2 = Color(0xFFE7EFFA),
+                border = Color(0xFFC5D5EC),
+                borderBright = Color(0xFF8FB0DF),
+                borderAccent = Color(0xFF6B8FD1),
+                pri = pri,
+                priDim = Color(0xFF0284C7),
+                priGhost = Color(0xFFDCEBFF),
+                acc = acc,
+                acc2 = acc2,
+                green = Color(0xFF059669),
+                red = Color(0xFFDC2626),
+                mutedC = Color(0xFFDB2777),
+                text = Color(0xFF0F294A),
+                textDim = Color(0xFF566B8A),
+                textMed = Color(0xFF314766),
+                white = Color(0xFF0A1429),
+                barBg = Color(0xFFE2EBF7)
             )
         }
     }
