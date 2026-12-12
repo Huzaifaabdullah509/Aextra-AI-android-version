@@ -2,6 +2,7 @@ package com.example.creative
 
 import android.content.Context
 import java.io.File
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -231,7 +232,7 @@ object Studio3DEngine {
             appendLine()
             appendLine("verts = [")
             mesh.vertices.take(24).forEach { v ->
-                appendLine("    (${"%.4f".format(v.x)}, ${"%.4f".format(v.y)}, ${"%.4f".format(v.z)}),")
+                appendLine("    (${"%.4f".format(Locale.US, v.x)}, ${"%.4f".format(Locale.US, v.y)}, ${"%.4f".format(Locale.US, v.z)}),")
             }
             appendLine("]")
             appendLine("# Full geometry also exported in ${slug}.obj (importable directly via bpy.ops.wm.obj_import)")
@@ -250,7 +251,7 @@ object Studio3DEngine {
             appendLine("mat = bpy.data.materials.new(name='${mat.id}')")
             appendLine("mat.use_nodes = True")
             appendLine("bsdf = mat.node_tree.nodes.get('Principled BSDF')")
-            appendLine("bsdf.inputs['Base Color'].default_value = (${"%.3f".format(r)}, ${"%.3f".format(g)}, ${"%.3f".format(b)}, 1.0)")
+            appendLine("bsdf.inputs['Base Color'].default_value = (${"%.3f".format(Locale.US, r)}, ${"%.3f".format(Locale.US, g)}, ${"%.3f".format(Locale.US, b)}, 1.0)")
             appendLine("bsdf.inputs['Metallic'].default_value = ${mat.metallic}")
             appendLine("bsdf.inputs['Roughness'].default_value = ${mat.roughness}")
             appendLine("if 'Emission Strength' in bsdf.inputs:")

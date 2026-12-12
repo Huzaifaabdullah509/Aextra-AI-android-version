@@ -18,9 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Gamepad
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
@@ -38,11 +38,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.system.AccessibilitySnapshot
 import com.example.system.AppAdapterKind
 import com.example.system.ComputerUseStepResult
 import com.example.system.GamingAssistantEngine
@@ -53,13 +57,17 @@ import com.example.ui.components.HudDataRow
 import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.LocalSvPalette
 import com.example.ui.theme.MonoFontFamily
+import java.io.File
+import java.util.Locale
 
 @Composable
 fun ComputerUseAndCapturePanel(
     captureState: MediaCaptureState,
     lastComputerUseResult: ComputerUseStepResult?,
     onExecuteComputerUse: (AppAdapterKind, String, String) -> Unit,
-    onCaptureScreenSnapshot: () -> Unit
+    onCaptureScreenSnapshot: () -> Unit,
+    accessibilitySnapshot: AccessibilitySnapshot = AccessibilitySnapshot(),
+    onSendCaptureToEditor: (String) -> Unit = {}
 ) {
     val pal = LocalSvPalette.current
     var selectedAdapter by remember { mutableStateOf(AppAdapterKind.ANDROID_UI) }
@@ -172,6 +180,29 @@ fun ComputerUseAndCapturePanel(
                     }
                 }
             }
+
+            Spacer(Modifier.height(8.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(pal.panel2, RoundedCornerShape(5.dp))
+                    .border(1.dp, pal.border, RoundedCornerShape(5.dp))
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = "LIVE SCREEN TREE · ${if (accessibilitySnapshot.connected) accessibilitySnapshot.activePackage else "OPT-IN STANDBY"}",
+                    style = TextStyle(fontFamily = DisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 9.sp),
+                    color = if (accessibilitySnapshot.connected) pal.green else pal.textDim
+                )
+                Text(
+                    text = "Interactive Nodes: ${accessibilitySnapshot.interactiveNodes.size} · Visible Labels: ${accessibilitySnapshot.visibleLabels.take(5).joinToString(", ").ifEmpty { "Enable Accessibility in Dashboard" }}",
+                    style = TextStyle(fontFamily = MonoFontFamily, fontSize = 9.sp),
+                    color = pal.textMed,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
         HoloPanel(
@@ -202,12 +233,54 @@ fun ComputerUseAndCapturePanel(
                 color = pal.pri
             )
             if (captureState.savedCaptures.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Saved captures (${captureState.savedCaptures.size}): ${captureState.savedCaptures.first().substringAfterLast('/')}",
-                    style = TextStyle(fontFamily = MonoFontFamily, fontSize = 9.sp),
+                    text = "CAPTURE GALLERY (${captureState.savedCaptures.size})",
+                    style = TextStyle(fontFamily = DisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 9.sp),
                     color = pal.green
                 )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    captureState.savedCaptures.take(6).forEach { path ->
+                        val file = File(path)
+                        Column(
+                            modifier = Modifier
+                                .width(126.dp)
+                                .background(pal.panel2, RoundedCornerShape(6.dp))
+                                .border(1.dp, pal.border, RoundedCornerShape(6.dp))
+                                .padding(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            AsyncImage(
+                                model = file,
+                                contentDescription = "Captured HUD screenshot ${file.name}",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(72.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                            )
+                            Text(
+                                text = file.name,
+                                style = TextStyle(fontFamily = MonoFontFamily, fontSize = 8.sp),
+                                color = pal.textMed,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            OutlinedButton(
+                                onClick = { onSendCaptureToEditor(path) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("ENHANCE", fontSize = 9.sp)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -262,7 +335,7 @@ fun GamingAssistantPanel(
                 )
                 Spacer(Modifier.height(6.dp))
                 HudDataRow("Network Latency", gamingReport.latencyQuality)
-                HudDataRow("Free RAM", String.format("%.2f GB", gamingReport.memoryHeadroomGb))
+                HudDataRow("Free RAM", String.format(Locale.US, "%.2f GB", gamingReport.memoryHeadroomGb))
                 Spacer(Modifier.height(4.dp))
                 Text(gamingReport.thermalAdvisory, style = TextStyle(fontFamily = MonoFontFamily, fontSize = 10.sp), color = pal.pri)
                 Spacer(Modifier.height(6.dp))

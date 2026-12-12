@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.Locale
 
 data class ControllerPreset(
     val id: String,
@@ -109,8 +110,8 @@ object GamingAssistantEngine {
 
         val thermalAdvisory = when {
             hw.batteryPct < 20 && !hw.isCharging -> "Low battery (${hw.batteryPct}%): plug in or switch to 60 FPS Eco to avoid power-limit throttling."
-            hw.availRamGb < 1.5f -> "Tight RAM (${String.format("%.2f", hw.availRamGb)} GB free): close heavy background apps before launching."
-            else -> "Nominal headroom (${String.format("%.2f", hw.availRamGb)} GB free · ${hw.cpuCores} cores ready for $targetFps FPS)."
+            hw.availRamGb < 1.5f -> "Tight RAM (${String.format(Locale.US, "%.2f", hw.availRamGb)} GB free): close heavy background apps before launching."
+            else -> "Nominal headroom (${String.format(Locale.US, "%.2f", hw.availRamGb)} GB free · ${hw.cpuCores} cores ready for $targetFps FPS)."
         }
 
         val recommendations = buildList {

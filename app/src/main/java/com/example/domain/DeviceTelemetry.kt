@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.io.RandomAccessFile
+import java.util.Locale
 import kotlin.math.roundToInt
 
 data class DeviceTelemetry(
@@ -70,7 +71,7 @@ class DeviceTelemetryMonitor(private val context: Context) {
             val upSec = SystemClock.elapsedRealtime() / 1000L
             val hrs = upSec / 3600L
             val mins = (upSec % 3600L) / 60L
-            val uptimeStr = String.format("%02d:%02d", hrs, mins)
+            val uptimeStr = String.format(Locale.US, "%02d:%02d", hrs, mins)
             val threads = Thread.activeCount()
 
             emit(

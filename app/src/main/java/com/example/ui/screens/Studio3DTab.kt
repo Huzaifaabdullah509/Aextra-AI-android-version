@@ -73,7 +73,9 @@ import com.example.ui.components.HoloPanel
 import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.LocalSvPalette
 import com.example.ui.theme.MonoFontFamily
+import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -101,7 +103,14 @@ fun Studio3DTab(
         animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing)),
         label = "yaw_spin"
     )
+    val bouncePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(1900, easing = LinearEasing)),
+        label = "physics_bounce"
+    )
     val effectiveYaw = manualYaw + if (scene.spinAnimationEnabled) autoSpin else 0f
+    val bounceOffsetY = if (scene.physicsBounceEnabled) abs(sin(bouncePhase)) * 0.42f else 0f
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -149,11 +158,12 @@ fun Studio3DTab(
                         }
 
                         val projected = mesh.vertices.map { v ->
+                            val vy = v.y + bounceOffsetY
                             // Rotate Y then X
                             val x1 = v.x * cosY - v.z * sinY
                             val z1 = v.x * sinY + v.z * cosY
-                            val y2 = v.y * cosP - z1 * sinP
-                            val z2 = v.y * sinP + z1 * cosP
+                            val y2 = vy * cosP - z1 * sinP
+                            val z2 = vy * sinP + z1 * cosP
                             val zCam = (z2 + camDist).coerceAtLeast(0.8f)
                             val sx = cx + (x1 / zCam) * fov
                             val sy = cy - (y2 / zCam) * fov
@@ -267,8 +277,14 @@ fun Studio3DTab(
                     }
                 }
 
-                Spacer(Modifier.height(8.dp))
-                Text("Camera Distance: ${String.format("%.1f", scene.cameraDistance)}m", style = TextStyle(fontFamily = MonoFontFamily, fontSize = 10.sp), color = pal.textMed)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "PBR · Metallic ${(scene.material.metallic * 100).toInt()}% · Roughness ${(scene.material.roughness * 100).toInt()}% · Light ${scene.lighting.energyWatts}W",
+                    style = TextStyle(fontFamily = MonoFontFamily, fontSize = 9.sp),
+                    color = pal.pri
+                )
+                Spacer(Modifier.height(6.dp))
+                Text("Camera Distance: ${String.format(Locale.US, "%.1f", scene.cameraDistance)}m", style = TextStyle(fontFamily = MonoFontFamily, fontSize = 10.sp), color = pal.textMed)
                 Slider(
                     value = scene.cameraDistance,
                     onValueChange = { scene = scene.copy(cameraDistance = it) },

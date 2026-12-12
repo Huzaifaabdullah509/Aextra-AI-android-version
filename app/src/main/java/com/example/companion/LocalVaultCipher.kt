@@ -86,9 +86,60 @@ object LocalVaultCipher {
 
     private fun encodeBase64(bytes: ByteArray): String =
         runCatching { Base64.encodeToString(bytes, Base64.NO_WRAP) }
-            .getOrElse { java.util.Base64.getEncoder().encodeToString(bytes) }
+            .getOrElse { encodeBase64Pure(bytes) }
 
     private fun decodeBase64(value: String): ByteArray =
         runCatching { Base64.decode(value, Base64.NO_WRAP) }
-            .getOrElse { java.util.Base64.getDecoder().decode(value) }
+            .getOrElse { decodeBase64Pure(value) }
+
+    private fun encodeBase64Pure(data: ByteArray): String {
+        val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        val sb = StringBuilder(((data.size + 2) / 3) * 4)
+        var i = 0
+        while (i < data.size) {
+            val b0 = data[i].toInt() and 0xFF
+            val hasB1 = i + 1 < data.size
+            val hasB2 = i + 2 < data.size
+            val b1 = if (hasB1) data[i + 1].toInt() and 0xFF else 0
+            val b2 = if (hasB2) data[i + 2].toInt() and 0xFF else 0
+            val triplet = (b0 shl 16) or (b1 shl 8) or b2
+            sb.append(alphabet[(triplet ushr 18) and 0x3F])
+            sb.append(alphabet[(triplet ushr 12) and 0x3F])
+            sb.append(if (hasB1) alphabet[(triplet ushr 6) and 0x3F] else '=')
+            sb.append(if (hasB2) alphabet[triplet and 0x3F] else '=')
+            i += 3
+        }
+        return sb.toString()
+    }
+
+    private fun decodeBase64Pure(raw: String): ByteArray {
+        val clean = raw.filter { !it.isWhitespace() }
+        if (clean.isEmpty()) return ByteArray(0)
+        require(clean.length % 4 == 0) { "Invalid Base64 length" }
+        val padding = clean.takeLast(2).count { it == '=' }
+        val out = ByteArray((clean.length / 4) * 3 - padding)
+        var outIdx = 0
+        var i = 0
+        while (i < clean.length) {
+            val c0 = base64CharValue(clean[i])
+            val c1 = base64CharValue(clean[i + 1])
+            val c2 = if (clean[i + 2] == '=') 0 else base64CharValue(clean[i + 2])
+            val c3 = if (clean[i + 3] == '=') 0 else base64CharValue(clean[i + 3])
+            val block = (c0 shl 18) or (c1 shl 12) or (c2 shl 6) or c3
+            if (outIdx < out.size) out[outIdx++] = ((block ushr 16) and 0xFF).toByte()
+            if (clean[i + 2] != '=' && outIdx < out.size) out[outIdx++] = ((block ushr 8) and 0xFF).toByte()
+            if (clean[i + 3] != '=' && outIdx < out.size) out[outIdx++] = (block and 0xFF).toByte()
+            i += 4
+        }
+        return out
+    }
+
+    private fun base64CharValue(ch: Char): Int = when (ch) {
+        in 'A'..'Z' -> ch - 'A'
+        in 'a'..'z' -> ch - 'a' + 26
+        in '0'..'9' -> ch - '0' + 52
+        '+' -> 62
+        '/' -> 63
+        else -> throw IllegalArgumentException("Invalid Base64 character: $ch")
+    }
 }

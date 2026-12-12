@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.StudioJobEntity
 import com.example.data.local.SvPreferences
 import com.example.domain.EnterpriseRole
+import com.example.domain.ResearchReport
 import com.example.domain.SvBrain
 import com.example.domain.SvOfflineTools
 import com.example.ui.components.HudGlassCard
@@ -79,7 +80,9 @@ fun ToolsScreen(
     onToggleDarkTheme: () -> Unit,
     onActivateAgent: (String, EnterpriseRole) -> Unit,
     onAiDeepSummarise: suspend (String) -> Result<String>,
-    onImplementResearchDirective: (String) -> Unit = {}
+    onImplementResearchDirective: (String) -> Unit = {},
+    externalResearchReport: ResearchReport? = null,
+    onRunResearchTopic: ((String, Boolean) -> Unit)? = null
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("No-API Tools", "Agents Hub", "Diagnostics", "Research")
@@ -112,7 +115,9 @@ fun ToolsScreen(
                 )
                 else -> ResearchHubTab(
                     offlineOnlyMode = preferences.offlineOnlyMode,
-                    onImplementInStudio = onImplementResearchDirective
+                    onImplementInStudio = onImplementResearchDirective,
+                    externalReport = externalResearchReport,
+                    onRunResearch = onRunResearchTopic
                 )
             }
         }

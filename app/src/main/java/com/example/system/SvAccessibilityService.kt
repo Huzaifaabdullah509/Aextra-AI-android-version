@@ -2,6 +2,7 @@ package com.example.system
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -145,7 +146,7 @@ object SvAccessibilityBridge {
     private fun findEditableNode(node: AccessibilityNodeInfo?, query: String, depth: Int): AccessibilityNodeInfo? {
         if (node == null || depth > 24) return null
         if (node.isEditable && node.isEnabled) {
-            val hint = node.hintText?.toString().orEmpty().lowercase()
+            val hint = nodeHintText(node).lowercase()
             val text = if (node.isPassword) "" else node.text?.toString().orEmpty().lowercase()
             val id = node.viewIdResourceName.orEmpty().lowercase()
             if (query.isEmpty() || query in hint || query in text || query in id) {
@@ -181,6 +182,9 @@ object SvAccessibilityBridge {
         }
         return false
     }
+
+    internal fun nodeHintText(node: AccessibilityNodeInfo): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) node.hintText?.toString().orEmpty() else ""
 }
 
 class SvAccessibilityService : AccessibilityService() {
@@ -226,7 +230,8 @@ class SvAccessibilityService : AccessibilityService() {
         if (node == null || depth > 28 || (labels.size >= maxLabels && nodes.size >= maxNodes)) return
 
         val viewIdShort = node.viewIdResourceName?.substringAfterLast('/').orEmpty()
-        val lowerMeta = "${viewIdShort.lowercase()} ${node.hintText?.toString().orEmpty().lowercase()}"
+        val hintTextValue = SvAccessibilityBridge.nodeHintText(node).trim()
+        val lowerMeta = "${viewIdShort.lowercase()} ${hintTextValue.lowercase()}"
         val isSensitive = node.isPassword || sensitiveFieldKeywords.any { it in lowerMeta }
 
         val txt = if (isSensitive) {
@@ -235,7 +240,7 @@ class SvAccessibilityService : AccessibilityService() {
         } else {
             node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
                 ?: node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-                ?: node.hintText?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                ?: hintTextValue.takeIf { it.isNotEmpty() }
         }
 
         if (txt != null && txt !in labels && labels.size < maxLabels) {

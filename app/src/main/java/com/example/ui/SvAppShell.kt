@@ -90,6 +90,7 @@ import com.example.ui.screens.ToolsScreen
 import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.LocalSvPalette
 import com.example.ui.theme.MonoFontFamily
+import java.util.Locale
 
 object NavRoutes {
     const val COMMAND = "command"
@@ -169,6 +170,7 @@ fun SvAppShell(viewModel: SvMainViewModel) {
     val captureState by viewModel.captureState.collectAsStateWithLifecycle()
     val lastComputerUseResult by viewModel.lastComputerUseResult.collectAsStateWithLifecycle()
     val gamingReport by viewModel.gamingReport.collectAsStateWithLifecycle()
+    val researchReport by viewModel.researchReport.collectAsStateWithLifecycle()
 
     var showSetupDrawer by remember { mutableStateOf(false) }
     var showControlsDrawer by remember { mutableStateOf(false) }
@@ -389,7 +391,11 @@ fun SvAppShell(viewModel: SvMainViewModel) {
                             gamingReport = gamingReport,
                             onExecuteComputerUse = viewModel::executeComputerUseAction,
                             onCaptureScreenSnapshot = viewModel::captureActivityWindowSnapshot,
-                            onRunGamingDiagnostics = viewModel::runGamingDiagnostics
+                            onRunGamingDiagnostics = viewModel::runGamingDiagnostics,
+                            onSendCaptureToEditor = { path ->
+                                viewModel.sendCaptureImageToEditor(path)
+                                navigateToTab(NavRoutes.CREATIVE)
+                            }
                         )
                     }
                     composable(NavRoutes.ENTERPRISE) {
@@ -483,7 +489,9 @@ fun SvAppShell(viewModel: SvMainViewModel) {
                             onImplementResearchDirective = { directive ->
                                 viewModel.runEngineeringDirective(directive)
                                 navigateToTab(NavRoutes.STUDIO)
-                            }
+                            },
+                            externalResearchReport = researchReport,
+                            onRunResearchTopic = viewModel::runResearchTopic
                         )
                     }
                 }
@@ -641,7 +649,7 @@ fun SvAppShell(viewModel: SvMainViewModel) {
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "VOCAL PITCH (${String.format("%.2fx", preferences.jarvisVoicePitch)})",
+                        text = "VOCAL PITCH (${String.format(Locale.US, "%.2fx", preferences.jarvisVoicePitch)})",
                         style = TextStyle(fontFamily = DisplayFontFamily, fontSize = 10.sp, letterSpacing = 1.sp),
                         color = pal.pri
                     )

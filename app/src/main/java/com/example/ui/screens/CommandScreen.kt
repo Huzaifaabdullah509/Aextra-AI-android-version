@@ -49,7 +49,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -1125,6 +1125,39 @@ private fun CommunicationsLogPanel(
         )
         Spacer(Modifier.height(6.dp))
 
+        // Quick OS & Voice Action Discovery Strip (English / Roman Urdu / Urdu)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                "3D Logo" to "Create a 3D logo emblem with physics bounce",
+                "Gaming FPS" to "Check 90 FPS gaming headroom and network ping",
+                "Research" to "Deep research Jetpack Compose state management",
+                "Storyboard" to "Create 9:16 promo reel video storyboard",
+                "Battery/RAM" to "Phone ki battery aur storage check karo",
+                "Repo Audit" to "SV AI, analyze this entire repository"
+            ).forEach { (chipLabel, promptText) ->
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(pal.panel2)
+                        .border(1.dp, pal.border, RoundedCornerShape(4.dp))
+                        .clickable { onQuickPrompt(promptText) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = chipLabel,
+                        style = TextStyle(fontFamily = MonoFontFamily, fontSize = 9.sp, fontWeight = FontWeight.Medium),
+                        color = pal.pri
+                    )
+                }
+            }
+        }
+
         if (aiState is AiStreamUiState.Error) {
             Row(
                 modifier = Modifier
@@ -1173,9 +1206,10 @@ private fun CommunicationsLogPanel(
                         listOf(
                             "Brief me on today's enterprise priorities",
                             "Phone ki battery aur storage check karo",
-                            "Downloads folder organize karo aur duplicate files ki report do",
-                            "Mera naya FastAPI project plan banao",
-                            "Design a sleek fintech app palette & brief"
+                            "Create a 3D reactor crystal scene with Blender script",
+                            "Check 90 FPS gaming headroom and network ping",
+                            "Deep research FastAPI SQLite concurrency",
+                            "Mera naya FastAPI project plan banao"
                         ).forEach { sample ->
                             Row(
                                 modifier = Modifier
@@ -1246,7 +1280,7 @@ private fun CommunicationsLogPanel(
                                         .testTag("speak_message_${msg.id}")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.VolumeUp,
+                                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                                         contentDescription = "Speak Reply Aloud",
                                         tint = pal.acc2,
                                         modifier = Modifier.size(14.dp)

@@ -65,7 +65,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import android.graphics.Bitmap
+import androidx.compose.ui.res.painterResource
+import com.example.R
 import com.example.creative.ImageEditOperation
+import java.util.Locale
 import com.example.creative.Scene3DSpec
 import com.example.data.local.MediaAssetEntity
 import com.example.domain.SvOfflineTools
@@ -160,6 +163,52 @@ fun CreativeScreen(
                         contentPadding = PaddingValues(bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(86.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(1.dp, pal.border, RoundedCornerShape(8.dp))
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_hud_banner_1797013556462),
+                                    contentDescription = "Aextra Creative Studio Banner",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(pal.bg.copy(alpha = 0.88f), pal.bg.copy(alpha = 0.28f))
+                                            )
+                                        )
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = "AEXTRA CREATIVE & 3D STUDIO",
+                                            style = TextStyle(
+                                                fontFamily = DisplayFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                letterSpacing = 1.4.sp
+                                            ),
+                                            color = pal.pri
+                                        )
+                                        Text(
+                                            text = "Nano Banana Image Gen · Non-Destructive Editor · Blender 3D",
+                                            style = TextStyle(fontFamily = MonoFontFamily, fontSize = 9.sp),
+                                            color = pal.white
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         item {
                             HoloPanel(title = "IMAGE STUDIO", code = "NANO BANANA 2.1") {
                                 OutlinedTextField(
@@ -338,7 +387,7 @@ fun CreativeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     paletteColors.forEachIndexed { idx, col ->
-                                        val hex = String.format("#%06X", 0xFFFFFF and paletteLongs[idx].toInt())
+                                        val hex = String.format(Locale.US, "#%06X", 0xFFFFFF and paletteLongs[idx].toInt())
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             modifier = Modifier

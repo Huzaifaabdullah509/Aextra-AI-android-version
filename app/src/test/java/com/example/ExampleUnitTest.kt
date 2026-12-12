@@ -494,4 +494,39 @@ class ExampleUnitTest {
         assertTrue(designFallback.success)
         assertTrue(designFallback.detectedDialogOrError != null)
     }
+
+    @Test
+    fun brainClassifier_routes3dGamingCaptureAndResearch() {
+        val threeD = SvBrain.classifyTask("Create a 3D reactor crystal scene with Blender bpy script")
+        assertEquals("3d_studio", threeD.taskType)
+        assertEquals("creative", threeD.suggestedTab)
+        assertEquals("creative.3d_artist", threeD.targetAgent)
+
+        val gaming = SvBrain.classifyTask("Check 90 FPS gaming headroom and network ping")
+        assertEquals("gaming", gaming.taskType)
+        assertEquals("ops", gaming.suggestedTab)
+        assertEquals("system.gaming_coach", gaming.targetAgent)
+
+        val capture = SvBrain.classifyTask("Capture screen snapshot and check accessibility tree")
+        assertEquals("capture", capture.taskType)
+        assertEquals("ops", capture.suggestedTab)
+        assertEquals("system.computer_use", capture.targetAgent)
+
+        val research = SvBrain.classifyTask("Deep research FastAPI SQLite concurrency")
+        assertEquals("research", research.taskType)
+        assertEquals("tools", research.suggestedTab)
+        assertEquals("mark.researcher", research.targetAgent)
+    }
+
+    @Test
+    fun localVaultCipher_handlesAllPaddingLengths() {
+        listOf("a", "ab", "abc", "abcd", "Roman Urdu vault test: sab theek hai!").forEach { sample ->
+            val enc = com.example.companion.LocalVaultCipher.encrypt(sample)
+            assertTrue(enc.startsWith("ENC_V1:"))
+            assertEquals(sample, com.example.companion.LocalVaultCipher.decrypt(enc))
+        }
+        assertEquals("", com.example.companion.LocalVaultCipher.encrypt(""))
+        assertEquals("", com.example.companion.LocalVaultCipher.decrypt(""))
+        assertEquals("plain-legacy-text", com.example.companion.LocalVaultCipher.decrypt("plain-legacy-text"))
+    }
 }

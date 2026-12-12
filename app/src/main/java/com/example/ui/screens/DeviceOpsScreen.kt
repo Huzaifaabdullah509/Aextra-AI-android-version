@@ -29,8 +29,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.VolumeDown
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,7 +58,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import android.app.Activity
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.AuditLogEntity
@@ -149,10 +149,11 @@ fun DeviceOpsScreen(
     gamingReport: GamingDiagnosticsReport? = null,
     onExecuteComputerUse: (AppAdapterKind, String, String) -> Unit = { _, _, _ -> },
     onCaptureScreenSnapshot: (Activity?) -> Unit = {},
-    onRunGamingDiagnostics: (Int) -> Unit = {}
+    onRunGamingDiagnostics: (Int) -> Unit = {},
+    onSendCaptureToEditor: (String) -> Unit = {}
 ) {
     val pal = LocalSvPalette.current
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
     var subTab by remember { mutableIntStateOf(0) }
     var showPairDialog by remember { mutableStateOf(false) }
 
@@ -281,7 +282,9 @@ fun DeviceOpsScreen(
                         captureState = captureState,
                         lastComputerUseResult = lastComputerUseResult,
                         onExecuteComputerUse = onExecuteComputerUse,
-                        onCaptureScreenSnapshot = { onCaptureScreenSnapshot(activity) }
+                        onCaptureScreenSnapshot = { onCaptureScreenSnapshot(activity) },
+                        accessibilitySnapshot = accessibilitySnapshot,
+                        onSendCaptureToEditor = onSendCaptureToEditor
                     )
                     GamingAssistantPanel(
                         gamingReport = gamingReport,
@@ -766,10 +769,10 @@ private fun AppsAndFilesTab(
                 Icon(Icons.Default.SkipNext, contentDescription = "Next Track", tint = pal.pri)
             }
             IconButton(onClick = { onMediaControl("vol_down") }) {
-                Icon(Icons.Default.VolumeDown, contentDescription = "Volume Down", tint = pal.acc2)
+                Icon(Icons.AutoMirrored.Filled.VolumeDown, contentDescription = "Volume Down", tint = pal.acc2)
             }
             IconButton(onClick = { onMediaControl("vol_up") }) {
-                Icon(Icons.Default.VolumeUp, contentDescription = "Volume Up", tint = pal.acc2)
+                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Volume Up", tint = pal.acc2)
             }
         }
     }

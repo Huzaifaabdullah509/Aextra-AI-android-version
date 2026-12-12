@@ -15,6 +15,7 @@ import android.os.Build
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
+import java.util.Locale
 import kotlin.math.roundToInt
 
 data class InstalledAppEntry(
@@ -120,8 +121,8 @@ class AndroidDeviceController(private val context: Context) {
         val maxConcurrent = if (lowMemory || lowBattery) 1 else 2
         val advisory = when {
             lowBattery -> "Battery low ($batteryPct%); heavy tasks throttled & single-model concurrency enforced."
-            lowMemory -> "Compact RAM (${String.format("%.1f", totalRamGb)} GB); keeping single-model budget & deterministic fallback."
-            else -> "Hardware nominal ($cpuCores cores, ${String.format("%.1f", availRamGb)} GB free RAM)."
+            lowMemory -> "Compact RAM (${String.format(Locale.US, "%.1f", totalRamGb)} GB); keeping single-model budget & deterministic fallback."
+            else -> "Hardware nominal ($cpuCores cores, ${String.format(Locale.US, "%.1f", availRamGb)} GB free RAM)."
         }
 
         return HardwareResourceProfile(

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import java.util.Locale
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,8 +29,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -365,7 +366,7 @@ private fun MediaTimelineTab(
                             onSpeakVoiceOver(script)
                         }
                     ) {
-                        Icon(Icons.Default.VolumeUp, contentDescription = "Voice-over cue", modifier = Modifier.size(16.dp))
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Voice-over cue", modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("VO CUE")
                     }
@@ -444,7 +445,7 @@ private fun MediaTimelineTab(
                     }
                     IconButton(onClick = { onUpdateClip(clip.copy(muted = !clip.muted)) }) {
                         Icon(
-                            imageVector = if (clip.muted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                            imageVector = if (clip.muted) Icons.Default.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                             contentDescription = "Toggle Clip Audio",
                             tint = if (clip.muted) pal.red else pal.pri
                         )
@@ -454,7 +455,7 @@ private fun MediaTimelineTab(
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("Playback Speed: ${String.format("%.1fx", clip.speedFactor)}", style = TextStyle(fontFamily = MonoFontFamily, fontSize = 10.sp), color = pal.textMed)
+                Text("Playback Speed: ${String.format(Locale.US, "%.1fx", clip.speedFactor)}", style = TextStyle(fontFamily = MonoFontFamily, fontSize = 10.sp), color = pal.textMed)
                 Slider(
                     value = clip.speedFactor,
                     onValueChange = { onUpdateClip(clip.copy(speedFactor = (it * 2f).toInt() / 2f.coerceAtLeast(0.5f))) },

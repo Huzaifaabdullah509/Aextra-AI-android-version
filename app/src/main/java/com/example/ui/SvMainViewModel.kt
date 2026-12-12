@@ -57,6 +57,7 @@ import com.example.domain.DeviceTelemetry
 import com.example.domain.DeviceTelemetryMonitor
 import com.example.domain.EnterpriseRole
 import com.example.domain.ResearchEngine
+import com.example.domain.ResearchReport
 import com.example.domain.SvBrain
 import com.example.domain.SvOfflineTools
 import com.example.domain.TaskAnalysis
@@ -278,6 +279,9 @@ class SvMainViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _gamingReport = MutableStateFlow<GamingDiagnosticsReport?>(null)
     val gamingReport: StateFlow<GamingDiagnosticsReport?> = _gamingReport.asStateFlow()
+
+    private val _researchReport = MutableStateFlow<ResearchReport?>(null)
+    val researchReport: StateFlow<ResearchReport?> = _researchReport.asStateFlow()
 
     private val _sqlState = MutableStateFlow(SqlStudioState())
     val sqlState: StateFlow<SqlStudioState> = _sqlState.asStateFlow()
@@ -770,6 +774,227 @@ class SvMainViewModel(application: Application) : AndroidViewModel(application) 
                         "${contract.leadAgent.title} completed analysis on ${contract.projectName}. ${contract.patchProposals.size} patch proposals ready for approval.",
                         prefs
                     )
+                    return@launch
+                }
+
+                // 4b. Single-Intent Autonomous OS Engine Dispatch (3D Studio, Gaming, Research, Capture, Video, Image)
+                if (analysis.taskType == "3d_studio") {
+                    val primitive = when {
+                        "torus" in lowerClean || "ring" in lowerClean -> com.example.creative.Primitive3DType.TORUS_RING
+                        "crystal" in lowerClean || "reactor" in lowerClean -> com.example.creative.Primitive3DType.CRYSTAL_CORE
+                        "tower" in lowerClean || "prism" in lowerClean || "building" in lowerClean -> com.example.creative.Primitive3DType.CYBER_TOWER
+                        "stage" in lowerClean || "product" in lowerClean -> com.example.creative.Primitive3DType.PRODUCT_STAGE
+                        else -> com.example.creative.Primitive3DType.LOGO_EMBLEM
+                    }
+                    val material = when {
+                        "titanium" in lowerClean || "metal" in lowerClean -> com.example.creative.MaterialPreset3D.TITANIUM
+                        "amber" in lowerClean || "gold" in lowerClean -> com.example.creative.MaterialPreset3D.SOLAR_AMBER
+                        "emerald" in lowerClean || "green" in lowerClean -> com.example.creative.MaterialPreset3D.EMERALD_GLASS
+                        else -> com.example.creative.MaterialPreset3D.OBSIDIAN_CYAN
+                    }
+                    val spec = Scene3DSpec(
+                        sceneTitle = cleanPrompt.take(40).ifBlank { "Aextra 3D Scene" },
+                        primitive = primitive,
+                        material = material,
+                        spinAnimationEnabled = true,
+                        physicsBounceEnabled = "physics" in lowerClean || "bounce" in lowerClean
+                    )
+                    val mesh = Studio3DEngine.buildMesh(spec.primitive, spec.subdivisionLevel)
+                    val exported = Studio3DEngine.save3DBundle(getApplication(), spec)
+                    val reply = exported.fold(
+                        onSuccess = { path ->
+                            "3D STUDIO ENGINE EXECUTED\n" +
+                                "• Mesh: ${spec.primitive.label} (${mesh.vertices.size} vertices, ${mesh.faces.size} faces)\n" +
+                                "• PBR Material: ${spec.material.label} · ${spec.lighting.label}\n" +
+                                "• Bundle Exported: $path\n\n" +
+                                "Tap 'OPEN IN CREATIVE' -> '3D STUDIO' to orbit and inspect the Blender `bpy` script."
+                        },
+                        onFailure = { err ->
+                            "3D mesh built (${mesh.vertices.size}V/${mesh.faces.size}F), export note: ${err.localizedMessage}"
+                        }
+                    )
+                    _companionState.value = _companionState.value.copy(
+                        dagNodes = _companionState.value.dagNodes.map { it.copy(status = "COMPLETED", summaryOutput = "${spec.primitive.label} exported") }
+                    )
+                    repository.saveMessage(
+                        ChatMessageEntity(
+                            role = "model",
+                            personaId = activeRole.id,
+                            intentTag = analysis.taskType,
+                            content = reply,
+                            modelUsed = "Aextra 3D Studio Engine (Local)"
+                        )
+                    )
+                    repository.finishJob(jobId, "sv.command.3d_studio", cleanPrompt.take(70), exported.isSuccess, "Exported ${spec.primitive.label}")
+                    _chatAiState.value = AiStreamUiState.Idle
+                    speakWithCompanionStyle("3D ${spec.primitive.label} scene built and exported with Blender Python script.", prefs)
+                    return@launch
+                }
+
+                if (analysis.taskType == "gaming") {
+                    val targetFps = when {
+                        "120" in lowerClean -> 120
+                        "90" in lowerClean -> 90
+                        else -> 60
+                    }
+                    val hw = withContext(Dispatchers.IO) { deviceController.collectHardwareProfile() }
+                    val latencyMs = if (prefs.offlineOnlyMode) -1L else GamingAssistantEngine.measureNetworkLatencyMs()
+                    val report = GamingAssistantEngine.analyzePerformance(hw, latencyMs, targetFps)
+                    _gamingReport.value = report
+                    _systemOpsState.value = _systemOpsState.value.copy(
+                        hardwareProfile = hw,
+                        lastActionStatus = "Gaming Diag ($targetFps FPS): Headroom ${report.estimatedHeadroomPct}% · ${report.latencyQuality}"
+                    )
+                    val reply = buildString {
+                        appendLine("GAMING & LATENCY REPORT ($targetFps FPS TARGET)")
+                        appendLine("• Headroom Score: ${report.estimatedHeadroomPct}% · Free RAM: ${String.format(Locale.US, "%.2f", report.memoryHeadroomGb)} GB")
+                        appendLine("• Network Ping: ${report.latencyQuality}")
+                        appendLine("• Thermal Status: ${report.thermalAdvisory}")
+                        appendLine()
+                        appendLine("Recommended Fair-Play Settings:")
+                        report.recommendedSettings.forEach { appendLine("  • $it") }
+                        appendLine()
+                        append(report.fairPlayComplianceNote)
+                    }
+                    _companionState.value = _companionState.value.copy(
+                        dagNodes = _companionState.value.dagNodes.map { it.copy(status = "COMPLETED", summaryOutput = "${report.estimatedHeadroomPct}% headroom") }
+                    )
+                    repository.saveMessage(
+                        ChatMessageEntity(
+                            role = "model",
+                            personaId = activeRole.id,
+                            intentTag = analysis.taskType,
+                            content = reply,
+                            modelUsed = "Aextra Gaming Assistant (Local)"
+                        )
+                    )
+                    repository.finishJob(jobId, "sv.command.gaming", cleanPrompt.take(70), true, "${report.estimatedHeadroomPct}% headroom")
+                    _chatAiState.value = AiStreamUiState.Idle
+                    speakWithCompanionStyle("Gaming diagnostics complete: ${report.estimatedHeadroomPct} percent headroom and ${report.latencyQuality}.", prefs)
+                    return@launch
+                }
+
+                if (analysis.taskType == "research") {
+                    val report = ResearchEngine.researchAndPlan(cleanPrompt, allowNetwork = !prefs.offlineOnlyMode)
+                    _researchReport.value = report
+                    val reply = buildString {
+                        appendLine("RESEARCH & LICENSE AUDIT (${if (report.usedLiveNetwork) "LIVE HTTPS" else "LOCAL PLAYBOOK"})")
+                        appendLine(report.recommendedApproach)
+                        appendLine()
+                        appendLine("License Safety: ${report.licenseAuditSummary}")
+                        appendLine("Steps:")
+                        report.implementationSteps.forEach { appendLine("  $it") }
+                        if (report.sources.isNotEmpty()) {
+                            appendLine()
+                            appendLine("Verified Sources:")
+                            report.sources.take(4).forEach { s ->
+                                appendLine("• ${s.title} [${s.licenseSpdx} · ${s.reliabilityScore}%] — ${s.summary.take(90)}")
+                            }
+                        }
+                    }.trim()
+                    _companionState.value = _companionState.value.copy(
+                        dagNodes = _companionState.value.dagNodes.map { it.copy(status = "COMPLETED", summaryOutput = "${report.sources.size} source(s) audited") }
+                    )
+                    repository.saveMessage(
+                        ChatMessageEntity(
+                            role = "model",
+                            personaId = activeRole.id,
+                            intentTag = analysis.taskType,
+                            content = reply,
+                            modelUsed = "Aextra Research Hub (${report.sources.size} sources)"
+                        )
+                    )
+                    repository.finishJob(jobId, "sv.command.research", cleanPrompt.take(70), true, "${report.sources.size} sources audited")
+                    _chatAiState.value = AiStreamUiState.Idle
+                    speakWithCompanionStyle("Research complete across ${report.sources.size} verified sources. Full plan is open in Tools Research Hub.", prefs)
+                    return@launch
+                }
+
+                if (analysis.taskType == "capture") {
+                    val snap = accessibilitySnapshot.value
+                    val previewLabels = snap.visibleLabels.take(5).joinToString(", ").ifEmpty { "None (enable opt-in Accessibility or use visible capture)" }
+                    val cu = ComputerUseEngine.executeWithFallback(
+                        adapter = AppAdapterKind.ANDROID_UI,
+                        actionDescription = "Inspect Screen Tree & Capture Readiness",
+                        targetHintOrId = cleanPrompt,
+                        accessibilitySnapshot = snap,
+                        authorizedDesktopHosts = pairedDevices.value,
+                        linuxBridge = linuxBridge
+                    )
+                    _lastComputerUseResult.value = cu
+                    val reply = "CAPTURE & SCREEN TREE INSPECTOR\n" +
+                        "• Accessibility Connected: ${snap.connected} (Package: ${snap.activePackage})\n" +
+                        "• Visible Nodes: $previewLabels\n" +
+                        "• Adapter Check: ${cu.methodUsed} — ${cu.detail}\n" +
+                        "• Saved HUD Captures: ${_captureState.value.savedCaptures.size}\n\n" +
+                        "For visible-consent PNG screenshot capture, tap 'OPEN IN OPS' -> 'APP & GAMING' -> 'CAPTURE HUD SCREENSHOT PNG'."
+                    repository.saveMessage(
+                        ChatMessageEntity(
+                            role = "model",
+                            personaId = activeRole.id,
+                            intentTag = analysis.taskType,
+                            content = reply,
+                            modelUsed = "Aextra Computer-Use Engine"
+                        )
+                    )
+                    repository.finishJob(jobId, "sv.command.capture", cleanPrompt.take(70), true, cu.methodUsed)
+                    _chatAiState.value = AiStreamUiState.Idle
+                    speakWithCompanionStyle("Capture readiness verified. Open System Ops to trigger a visible HUD screenshot.", prefs)
+                    return@launch
+                }
+
+                if (analysis.taskType == "media" &&
+                    listOf("storyboard", "banao", "create", "generate", "reel", "auto").any { it in lowerClean }
+                ) {
+                    val aspect = if ("9:16" in lowerClean || "reel" in lowerClean || "short" in lowerClean) "9:16" else "16:9"
+                    autoBuildVideoStoryboard(cleanPrompt, aspect)
+                    val reply = "VIDEO STUDIO STORYBOARD GENERATED ($aspect)\n" +
+                        "Staged 4 timeline scenes (Hook, Feature Demo, Proof & Metrics, CTA) for \"$cleanPrompt\" inside STUDIO -> VIDEO LAB."
+                    repository.saveMessage(
+                        ChatMessageEntity(
+                            role = "model",
+                            personaId = activeRole.id,
+                            intentTag = analysis.taskType,
+                            content = reply,
+                            modelUsed = "Aextra Video Storyboard Engine"
+                        )
+                    )
+                    repository.finishJob(jobId, "sv.command.media", cleanPrompt.take(70), true, "Staged 4 scenes ($aspect)")
+                    _chatAiState.value = AiStreamUiState.Idle
+                    return@launch
+                }
+
+                if (analysis.taskType == "creative" && !prefs.offlineOnlyMode &&
+                    listOf("generate", "banao", "draw", "render", "create", "image", "logo", "poster", "banner").any { it in lowerClean }
+                ) {
+                    val ratio = when {
+                        "16:9" in lowerClean || "banner" in lowerClean -> "16:9"
+                        "9:16" in lowerClean || "poster" in lowerClean -> "9:16"
+                        else -> "1:1"
+                    }
+                    generateCreativeImage(
+                        prompt = cleanPrompt,
+                        aspectRatio = ratio,
+                        stylePreset = "Cinematic",
+                        projectName = routing.projectContextName
+                    )
+                    val paletteHex = SvOfflineTools.makeBrandPalette(cleanPrompt, 5)
+                        .joinToString("  ") { String.format(Locale.US, "#%06X", 0xFFFFFF and it.toInt()) }
+                    val reply = "CREATIVE STUDIO RENDER LAUNCHED ($ratio)\n" +
+                        "• Synthesizing PNG artwork in CREATIVE -> IMAGE STUDIO for project '${routing.projectContextName}'.\n" +
+                        "• Matched Brand Palette: $paletteHex"
+                    repository.saveMessage(
+                        ChatMessageEntity(
+                            role = "model",
+                            personaId = activeRole.id,
+                            intentTag = analysis.taskType,
+                            content = reply,
+                            modelUsed = "Aextra Creative Studio + Nano Banana"
+                        )
+                    )
+                    repository.finishJob(jobId, "sv.command.creative", cleanPrompt.take(70), true, "Launched image synthesis ($ratio)")
+                    _chatAiState.value = AiStreamUiState.Idle
+                    speakWithCompanionStyle("Starting artwork generation in Creative Studio.", prefs)
                     return@launch
                 }
 
@@ -1567,6 +1792,36 @@ class SvMainViewModel(application: Application) : AndroidViewModel(application) 
                 decision = "ALLOWED",
                 detail = "${report.estimatedHeadroomPct}% headroom · ${report.latencyQuality}"
             )
+        }
+    }
+
+    fun runResearchTopic(query: String, allowNetwork: Boolean) {
+        val clean = query.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            val report = ResearchEngine.researchAndPlan(clean, allowNetwork = allowNetwork && !preferences.value.offlineOnlyMode)
+            _researchReport.value = report
+            repository.logAudit(
+                actor = "Research Hub",
+                command = clean.take(60),
+                targetDevice = if (report.usedLiveNetwork) "HTTPS Public APIs" else "Offline Playbook",
+                level = 1,
+                decision = "ALLOWED",
+                detail = "${report.sources.size} source(s) · ${report.licenseAuditSummary.take(60)}"
+            )
+        }
+    }
+
+    fun sendCaptureImageToEditor(filePath: String, operation: ImageEditOperation = ImageEditOperation.NEON_GRADE) {
+        viewModelScope.launch {
+            val decoded = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(filePath) }
+            if (decoded != null) {
+                editCreativeImage(decoded, operation, "HUD Captures")
+            } else {
+                _captureState.value = _captureState.value.copy(
+                    lastCaptureStatus = "Unable to decode captured PNG for Image Studio editor."
+                )
+            }
         }
     }
 

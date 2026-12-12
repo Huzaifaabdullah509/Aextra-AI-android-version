@@ -1,5 +1,6 @@
 package com.example.system
 
+import android.os.Build
 import com.example.data.local.PairedDeviceEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -199,9 +200,9 @@ class AdbShellExecutor {
             val process = ProcessBuilder(validation.tokens)
                 .redirectErrorStream(false)
                 .start()
-            val finished = process.waitFor(3, TimeUnit.SECONDS)
+            val finished = waitForProcessCompat(process, 3_000L)
             if (!finished) {
-                process.destroyForcibly()
+                terminateProcessCompat(process)
                 return@withContext AdbExecutionOutcome(
                     command = validation.normalizedCommand,
                     success = false,
@@ -305,6 +306,35 @@ class AdbShellExecutor {
                 stderr = "ADB Host unreachable (${err.javaClass.simpleName}). Connect an authorized ADB/Desktop daemon at $base.",
                 executionChannel = "Paired ADB Bridge (${device.name})"
             )
+        }
+    }
+
+    private fun waitForProcessCompat(process: Process, timeoutMs: Long): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+        }
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                process.exitValue()
+                return true
+            } catch (_: IllegalThreadStateException) {
+                Thread.sleep(40L)
+            }
+        }
+        return try {
+            process.exitValue()
+            true
+        } catch (_: IllegalThreadStateException) {
+            false
+        }
+    }
+
+    private fun terminateProcessCompat(process: Process) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            process.destroyForcibly()
+        } else {
+            process.destroy()
         }
     }
 }

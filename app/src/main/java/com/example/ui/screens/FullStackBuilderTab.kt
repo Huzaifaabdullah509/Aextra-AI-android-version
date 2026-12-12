@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -406,7 +407,7 @@ fun FullStackBuilderTab(
                                 activeFile.content.lines().forEachIndexed { lineIdx, lineText ->
                                     Row(verticalAlignment = Alignment.Top) {
                                         Text(
-                                            text = String.format("%2d │ ", lineIdx + 1),
+                                            text = String.format(Locale.US, "%2d │ ", lineIdx + 1),
                                             style = TextStyle(fontFamily = MonoFontFamily, fontSize = 10.sp, lineHeight = 16.sp),
                                             color = pal.textDim
                                         )

@@ -556,9 +556,13 @@ class CodingWorkspaceEngine(private val context: Context) {
         return runCatching {
             val pb = ProcessBuilder(tokens).directory(projectDir).redirectErrorStream(true)
             val proc = pb.start()
-            val finished = proc.waitFor(3, TimeUnit.SECONDS)
+            val finished = waitForProcessCompat(proc, 3_000L)
             if (!finished) {
-                proc.destroyForcibly()
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    proc.destroyForcibly()
+                } else {
+                    proc.destroy()
+                }
                 "Command timed out after 3s."
             } else {
                 val out = proc.inputStream.bufferedReader().readText().trim()
@@ -566,6 +570,27 @@ class CodingWorkspaceEngine(private val context: Context) {
             }
         }.getOrElse { e ->
             "Shell invocation unavailable: ${e.localizedMessage}"
+        }
+    }
+
+    private fun waitForProcessCompat(proc: Process, timeoutMs: Long): Boolean {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            return proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+        }
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                proc.exitValue()
+                return true
+            } catch (_: IllegalThreadStateException) {
+                Thread.sleep(40L)
+            }
+        }
+        return try {
+            proc.exitValue()
+            true
+        } catch (_: IllegalThreadStateException) {
+            false
         }
     }
 

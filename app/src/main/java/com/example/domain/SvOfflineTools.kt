@@ -2,6 +2,7 @@ package com.example.domain
 
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -32,7 +33,7 @@ object SvOfflineTools {
         val formatted = if (value % 1.0 == 0.0 && abs(value) < 1e15) {
             value.toLong().toString()
         } else {
-            String.format("%.6g", value).trimEnd('0').trimEnd('.')
+            String.format(Locale.US, "%.6g", value).trimEnd('0').trimEnd('.')
         }
         "$expr = $formatted"
     }
@@ -195,7 +196,7 @@ object SvOfflineTools {
 
     private fun formatNum(v: Double): String {
         return if (v % 1.0 == 0.0 && abs(v) < 1e12) v.toLong().toString()
-        else String.format("%.6g", v).trimEnd('0').trimEnd('.')
+        else String.format(Locale.US, "%.6g", v).trimEnd('0').trimEnd('.')
     }
 
     // ── 3. Cryptographic Password Generator ───────────────────────────────────

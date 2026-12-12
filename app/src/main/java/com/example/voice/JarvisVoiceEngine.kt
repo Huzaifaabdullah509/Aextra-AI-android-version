@@ -192,7 +192,7 @@ class JarvisVoiceEngine(
     private fun applyTtsLanguage(profile: VoiceLanguageProfile) {
         val engine = tts ?: return
         val preferred = when (profile) {
-            VoiceLanguageProfile.URDU_PK -> Locale("ur", "PK")
+            VoiceLanguageProfile.URDU_PK -> Locale.forLanguageTag("ur-PK")
             VoiceLanguageProfile.ENGLISH_US -> Locale.US
             VoiceLanguageProfile.ENGLISH_UK, VoiceLanguageProfile.AUTO -> Locale.UK
         }
@@ -297,6 +297,9 @@ class JarvisVoiceEngine(
 
     fun destroy() {
         mainHandler.post {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching { audioManager?.clearCommunicationDevice() }
+            }
             runCatching {
                 speechRecognizer?.cancel()
                 speechRecognizer?.destroy()

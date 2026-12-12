@@ -88,6 +88,21 @@ object SvBrain {
         val text = prompt.trim()
         val low = text.lowercase()
 
+        if (listOf("screenshot", "capture screen", "screen capture", "hud snapshot", "accessibility tree", "computer use").any { it in low }) {
+            return TaskAnalysis(
+                rawPrompt = text,
+                taskType = "capture",
+                targetAgent = "system.computer_use",
+                suggestedTab = "ops",
+                contextSummary = "Visible-Consent Capture & Computer-Use Adapter engaged.",
+                suggestedSteps = listOf(
+                    "Check active window & Accessibility tree",
+                    "Run adapter fallback verification",
+                    "Archive screenshot or open in Image Studio"
+                )
+            )
+        }
+
         if (listOf(
                 "phone ki battery", "battery", "storage check", "desktop ka performance", "desktop performance",
                 "downloads", "organize", "duplicate", "browser kholo", "website check",
@@ -131,6 +146,17 @@ object SvBrain {
             )
         }
 
+        if (listOf("deep research", "research ", "tahqeeq").any { it in low } || low == "research") {
+            return TaskAnalysis(
+                rawPrompt = text,
+                taskType = "research",
+                targetAgent = "mark.researcher",
+                suggestedTab = "tools",
+                contextSummary = "Deep Research & License Audit mode activated.",
+                suggestedSteps = listOf("Query GitHub / Wikimedia sources safely", "Audit SPDX licenses & freshness", "Synthesize coding implementation plan")
+            )
+        }
+
         if (listOf("sql", "sqlite", "database", "erd", "table banao", "schema", "crm", "erp", "inventory").any { it in low }) {
             return TaskAnalysis(
                 rawPrompt = text,
@@ -161,6 +187,36 @@ object SvBrain {
                 suggestedTab = "enterprise",
                 contextSummary = "Enterprise Operations & Role Workflow detected.",
                 suggestedSteps = listOf("Select enterprise role", "Advance tasks or approve milestones", "Run multi-role pipeline")
+            )
+        }
+
+        if (listOf("3d ", "3d scene", "3d model", "3d mesh", "blender", "bpy", "wavefront", "obj export", "turntable", "3d logo").any { it in low }) {
+            return TaskAnalysis(
+                rawPrompt = text,
+                taskType = "3d_studio",
+                targetAgent = "creative.3d_artist",
+                suggestedTab = "creative",
+                contextSummary = "3D Studio Mesh & Blender Python (bpy) pipeline engaged.",
+                suggestedSteps = listOf(
+                    "Build procedural 3D vertex/face mesh & PBR shader",
+                    "Generate Wavefront .OBJ and Blender bpy script",
+                    "Save 3D bundle to app studio exports"
+                )
+            )
+        }
+
+        if (listOf("fps", "gaming", "frame pacing", "network ping", "latency check", "game lag", "controller preset", "thermal headroom").any { it in low }) {
+            return TaskAnalysis(
+                rawPrompt = text,
+                taskType = "gaming",
+                targetAgent = "system.gaming_coach",
+                suggestedTab = "ops",
+                contextSummary = "Gaming Performance, Ping & Fair-Play Coach engaged.",
+                suggestedSteps = listOf(
+                    "Inspect CPU/RAM/thermal headroom",
+                    "Measure network TCP latency (ms)",
+                    "Recommend Fair-Play Safe FPS & controller preset"
+                )
             )
         }
 
@@ -219,9 +275,9 @@ object SvBrain {
                 rawPrompt = text,
                 taskType = "research",
                 targetAgent = "mark.researcher",
-                suggestedTab = "command",
-                contextSummary = "Deep Research & Analysis mode activated.",
-                suggestedSteps = listOf("Formulate structured questions", "Synthesize key findings", "Produce executive summary")
+                suggestedTab = "tools",
+                contextSummary = "Deep Research & License Audit mode activated.",
+                suggestedSteps = listOf("Query GitHub / Wikimedia sources safely", "Audit SPDX licenses & freshness", "Synthesize coding implementation plan")
             )
         }
 
@@ -250,6 +306,9 @@ object SvBrain {
         AgentDescriptor("coding.android", "Android Specialist", "Coding", "Kotlin, Jetpack Compose, Material 3, Room & adaptive tablet layouts.", listOf("Compose", "Room", "M3"), 25, EnterpriseRole.DEVELOPER),
         AgentDescriptor("design.brand_designer", "Brand Designer", "Design", "Harmonic color palettes, typography systems & brand identity briefs.", listOf("Palettes", "Type", "Briefs"), 20, EnterpriseRole.DESIGNER),
         AgentDescriptor("design.graphic_designer", "Graphic & SVG Designer", "Design", "Vector SVG mockups, poster concepts & AI visual prompt engineering.", listOf("SVG", "Mockups", "Nano Banana"), 20, EnterpriseRole.DESIGNER),
-        AgentDescriptor("design.uiux", "UI/UX Lead", "Design", "User flows, adaptive wireframes, accessibility & micro-interaction specs.", listOf("Flows", "Accessibility", "Specs"), 20, EnterpriseRole.DESIGNER)
+        AgentDescriptor("design.uiux", "UI/UX Lead", "Design", "User flows, adaptive wireframes, accessibility & micro-interaction specs.", listOf("Flows", "Accessibility", "Specs"), 20, EnterpriseRole.DESIGNER),
+        AgentDescriptor("creative.3d_artist", "3D Modeling & Blender Artist", "Design", "Procedural 3D mesh synthesis, PBR materials, .OBJ & Blender bpy scripting.", listOf("3D Mesh", ".OBJ", "Blender bpy"), 25, EnterpriseRole.DESIGNER),
+        AgentDescriptor("system.gaming_coach", "Gaming & Latency Coach", "Core", "Real-time FPS/RAM thermal diagnostics, ping checks & fair-play controller presets.", listOf("FPS", "Latency", "Presets"), 15, EnterpriseRole.ASSISTANT),
+        AgentDescriptor("system.computer_use", "Computer-Use & Capture Agent", "Core", "Visible-consent screen capture & Accessibility UI automation with safe fallbacks.", listOf("Accessibility", "Capture", "Fallback"), 15, EnterpriseRole.ASSISTANT)
     )
 }
